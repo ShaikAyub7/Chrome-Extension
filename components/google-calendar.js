@@ -233,7 +233,7 @@ export const GoogleCalendar = (() => {
     } catch (_) {}
   }
 
-  // ── UI Panel ───────────────────────────────────────────────────────────────
+  // ── UI Panel ───────────
   function renderCalendarPanel(container) {
     chrome.storage.local.get(
       ["calendarBlockEnabled", "calendarConnected", "calUserEmail"],

@@ -4,38 +4,56 @@
     <meta charset="utf-8" />
     <title>Tab Time Tracker — Dashboard</title>
     <link rel="icon" href="./images/image.png" />
+    <link rel="stylesheet" href="./lib/fa/css/fontawesome.min.css" />
+    <link rel="stylesheet" href="./lib/fa/css/solid.min.css" />
+    <link rel="stylesheet" href="./lib/fa/css/regular.min.css" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./features.css" />
     <link rel="stylesheet" href="./dashboard.css" />
     <script src="./lib/chart.umd.js"></script>
     <script src="./lib/dayjs.min.js"></script>
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css"
-      integrity="sha512-Kc323vGBEqzTmouAECnVceyQqyqdsSiqLQISBL29aUW4U/M7pSPA/gEUZQqv1cwx4OnYxTxve5UMg5GT6L4JJg=="
-      crossorigin="anonymous"
-      referrerpolicy="no-referrer"
-    />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap"
-      rel="stylesheet"
-    />
   </head>
   <body class="dashboard-body">
     <div class="dash-shell">
       <header class="dash-header">
         <div class="dash-brand">
-          <img src="./images/image.png" class="dash-logo" alt="" />
-          <span>Tab Time Tracker</span>
+          <img
+            src="./images/image.png"
+            class="dash-logo"
+            alt="Tab Time Tracker"
+          />
+          <div>
+            <span>Tab Time Tracker</span>
+            <div class="dash-date" id="dashDate"></div>
+          </div>
         </div>
-        <div class="dash-date" id="dashDate"></div>
+        <div class="dash-header-actions">
+          <div class="dash-live-pill" id="dashLivePill">
+            <span class="live-dot"></span>
+            <span id="dashLiveText">Tracking</span>
+          </div>
+          <button
+            class="dash-icon-btn"
+            id="dashThemeBtn"
+            title="Toggle Light / Dark theme"
+          >
+            <i class="fa-solid fa-moon"></i>
+          </button>
+        </div>
       </header>
 
       <section class="dash-hero">
         <div class="dash-ring-card">
           <div class="dash-ring-wrap">
             <svg width="188" height="188" viewBox="0 0 188 188" id="heroRing">
-              <circle cx="94" cy="94" r="78" fill="none" stroke="var(--bar-bg)" stroke-width="15" />
+              <circle
+                cx="94"
+                cy="94"
+                r="78"
+                fill="none"
+                stroke="var(--bar-bg)"
+                stroke-width="15"
+              />
               <g id="heroRingArcs"></g>
             </svg>
             <div class="dash-ring-center">
@@ -48,10 +66,47 @@
         </div>
 
         <div class="dash-week-card">
-          <div class="dash-card-label">Last 7 days</div>
+          <div class="dash-card-head">
+            <div class="dash-card-label" style="margin: 0">Daily Usage</div>
+            <div class="period-row">
+              <button class="period-btn active" data-days="7">7d</button>
+              <button class="period-btn" data-days="30">30d</button>
+            </div>
+          </div>
           <div class="dash-week-chart-wrap">
             <canvas id="weekChart"></canvas>
           </div>
+        </div>
+      </section>
+
+      <section class="dash-kpi-row">
+        <div class="dash-kpi">
+          <span class="dash-card-label">Productivity Score</span>
+          <strong class="dash-kpi-val" id="dashProdScore">—</strong>
+          <small class="dash-kpi-sub" id="dashProdSub"
+            >Productive vs distracting</small
+          >
+        </div>
+        <div class="dash-kpi">
+          <span class="dash-card-label">Focus Sessions</span>
+          <strong class="dash-kpi-val" id="dashPomoCount">0</strong>
+          <small class="dash-kpi-sub" id="dashPomoSub">Completed today</small>
+        </div>
+        <div class="dash-kpi">
+          <span class="dash-card-label">Peak Hour</span>
+          <strong class="dash-kpi-val" id="dashPeakHour">—</strong>
+          <small class="dash-kpi-sub">Most active browsing hour</small>
+        </div>
+        <div class="dash-kpi sound-card">
+          <span class="dash-card-label">Focus Soundscape</span>
+          <div class="sound-btns">
+            <button class="sound-btn active" data-sound="off">Off</button>
+            <button class="sound-btn" data-sound="brown">Brown</button>
+            <button class="sound-btn" data-sound="rain">Rain</button>
+          </div>
+          <small class="dash-kpi-sub" id="soundStatus"
+            >Offline ambient audio</small
+          >
         </div>
       </section>
 
@@ -62,9 +117,22 @@
         </div>
 
         <div class="dash-card">
+          <div class="dash-card-label">24-hour activity rhythm</div>
+          <div class="dash-hour-chart-wrap">
+            <canvas id="dashHourlyChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="dash-grid" style="margin-top: 16px">
+        <div class="dash-card">
           <div class="dash-card-label">Last 35 days</div>
-          <div class="heatmap-grid" id="dashHeatmap" style="grid-template-columns: repeat(12, 1fr)"></div>
-          <div class="heatmap-legend" style="margin-top: 8px">
+          <div
+            class="heatmap-grid"
+            id="dashHeatmap"
+            style="grid-template-columns: repeat(7, 1fr)"
+          ></div>
+          <div class="heatmap-legend" style="margin-top: 10px">
             Less
             <span class="heatmap-swatch s0"></span>
             <span class="heatmap-swatch s1"></span>
@@ -74,9 +142,14 @@
             More
           </div>
         </div>
+
+        <div class="dash-card">
+          <div class="dash-card-label">Milestones</div>
+          <div class="milestone-row" id="dashMilestones"></div>
+        </div>
       </section>
     </div>
 
-    <script src="./dashboard.js"></script>
+    <script type="module" src="./dashboard.js"></script>
   </body>
 </html>

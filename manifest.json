@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Tab Time Tracker",
-  "description": "Monitor your daily browsing habits. See time spent per site, set daily limits, and boost your productivity.",
-  "version": "4.0.0",
+  "description": "Track browsing time, set daily limits, block distracting sites, and boost productivity with a Pomodoro timer.",
+  "version": "5.2.0",
   "permissions": [
     "storage",
     "activeTab",
@@ -20,10 +20,6 @@
     "type": "module"
   },
   "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"]
-    },
     {
       "matches": ["<all_urls>"],
       "js": ["components/cursor-alert.js"],
@@ -46,14 +42,14 @@
   "action": {
     "default_popup": "popup.html",
     "default_icon": {
-      "16":  "images/image.png",
-      "48":  "images/image.png",
+      "16": "images/image.png",
+      "48": "images/image.png",
       "128": "images/image.png"
     }
   },
   "icons": {
-    "16":  "images/image.png",
-    "48":  "images/image.png",
+    "16": "images/image.png",
+    "48": "images/image.png",
     "128": "images/image.png"
   },
   "host_permissions": [

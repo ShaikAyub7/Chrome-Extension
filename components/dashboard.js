@@ -1,19 +1,30 @@
+// ═══════════════════════════════════════════════════════════════════════════
+// DASHBOARD — Drag-and-Drop (handle-only, no glitch) + Widget Toggles
+// ═══════════════════════════════════════════════════════════════════════════
+
 export const Dashboard = (() => {
   const WIDGET_DEFS = [
-    { id: "pie-chart", label: "Pie Chart", selector: ".graph-container" },
-    { id: "heatmap", label: "Activity Heatmap", selector: ".heatmap-card" },
-    { id: "streak", label: "Streak Badge", selector: ".streak-bar" },
     {
-      id: "daily-limit",
-      label: "Daily Limit Ring",
-      selector: ".navigation-bar",
+      id: "pie-chart",
+      label: "Site Breakdown Chart",
+      selector: ".graph-container",
     },
-    { id: "site-list", label: "Site List", selector: "#tabUrls" },
-    { id: "mini-clock", label: "Live Clock", selector: "#mini-clock-widget" },
+    { id: "heatmap", label: "35-Day Heatmap", selector: ".heatmap-card" },
+    {
+      id: "quick-stats",
+      label: "Today's Quick Stats",
+      selector: ".quick-stats-card",
+    },
+    {
+      id: "mini-clock",
+      label: "Floating Live Clock",
+      selector: "#mini-clock-widget",
+    },
   ];
 
   let siteOrder = [];
 
+  // ── Storage ────────────────────────────────────────────────────────────────
   function loadWidgetConfig() {
     return new Promise((resolve) =>
       chrome.storage.local.get(["widgetConfig", "siteOrder"], (data) => {
@@ -42,6 +53,7 @@ export const Dashboard = (() => {
     chrome.storage.local.set({ siteOrder: order });
   }
 
+  // ── Widget visibility ─────────────────────────────────────────────────────
   function applyWidgetVisibility(config) {
     config.forEach((w) => {
       const el = document.querySelector(w.selector);
@@ -80,6 +92,7 @@ export const Dashboard = (() => {
     applyWidgetVisibility(config);
   }
 
+  // ── Stamp domains ─────────────────────────────────────────────────────────
   function stampDomains(container) {
     let stamped = false;
     container
@@ -113,6 +126,7 @@ export const Dashboard = (() => {
     return stamped;
   }
 
+  // ── Drag-and-drop (handle-only) ───────────────────────────────────────────
   let _dragSrc = null;
   let _lastAfter = undefined;
   let _rafPending = false;
@@ -163,7 +177,6 @@ export const Dashboard = (() => {
         if (!_dragSrc) return;
 
         const after = getDragAfterElement(container, e.clientY);
-
         if (after === _lastAfter) return;
         _lastAfter = after;
 
@@ -217,8 +230,12 @@ export const Dashboard = (() => {
     return closest;
   }
 
+  // ── Apply persisted order ─────────────────────────────────────────────────
   function applySiteOrder(container) {
     if (!siteOrder.length) return;
+    const sortSelect = document.getElementById("siteSortSelect");
+    if (sortSelect && sortSelect.value !== "custom") return;
+
     const map = {};
     container.querySelectorAll("[data-domain]").forEach((el) => {
       map[el.dataset.domain] = el;
@@ -233,6 +250,7 @@ export const Dashboard = (() => {
     container.appendChild(fragment);
   }
 
+  // ── Mini clock ────────────────────────────────────────────────────────────
   function initMiniClock() {
     if (document.getElementById("mini-clock-widget")) return;
     const el = Object.assign(document.createElement("div"), {
@@ -240,7 +258,7 @@ export const Dashboard = (() => {
       className: "mini-clock",
     });
     el.style.display = "none";
-    el.innerHTML = `<span id="mini-clock-time">--:--:--</span>`;
+    el.innerHTML = `<i class="fa-regular fa-clock"></i> <span id="mini-clock-time">--:--:--</span>`;
     document.body.appendChild(el);
     const tick = () => {
       const t = document.getElementById("mini-clock-time");

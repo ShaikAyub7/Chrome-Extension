@@ -1,3 +1,8 @@
+// ─── Cursor Time Alert ──────────────────────────────────────────────────────
+// Turns the mouse cursor into a slowly-glowing, then blinking, red warning
+// as you approach a site's time limit (or your overall daily limit).
+// Optimized: requestAnimationFrame only runs while the alert is visible.
+
 (function () {
   "use strict";
 
@@ -14,20 +19,25 @@
   let mouseX = -9999;
   let mouseY = -9999;
   let hasMouse = false;
+  let rafId = null;
 
   function todayKey() {
     return new Date().toDateString();
   }
 
-  function domainMatches(hostname, typed) {
-    if (!typed) return false;
-    const a = hostname.replace(/^www\./, "").toLowerCase();
-    const b = typed
+  function normDomain(d) {
+    return (d || "")
       .replace(/^https?:\/\//, "")
-      .replace(/\/$/, "")
+      .replace(/[\/?#].*$/, "")
       .replace(/^www\./, "")
       .toLowerCase();
-    return a === b;
+  }
+
+  function domainMatches(hostname, typed) {
+    const a = normDomain(hostname);
+    const b = normDomain(typed);
+    if (!a || !b) return false;
+    return a === b || a.endsWith("." + b);
   }
 
   function computeProximity(callback) {
@@ -39,11 +49,12 @@
         "dailyLimitHours",
         "ignoreList",
         "cursorAlertEnabled",
+        "trackingPaused",
       ],
       (data) => {
         if (chrome.runtime.lastError) return callback(0);
 
-        enabled = data.cursorAlertEnabled !== false;
+        enabled = data.cursorAlertEnabled !== false && !data.trackingPaused;
         if (!enabled) return callback(0);
 
         const hostname = location.hostname;
@@ -55,8 +66,12 @@
         }
 
         const tabData = data[today] || {};
-        const usedForSite =
-          (tabData[hostname] && tabData[hostname].runtime) || 0;
+        let usedForSite = 0;
+        for (const key in tabData) {
+          if (domainMatches(hostname, key) || domainMatches(key, hostname)) {
+            usedForSite += (tabData[key] && tabData[key].runtime) || 0;
+          }
+        }
 
         let siteProximity = 0;
         const siteLimits = data.siteLimits || {};
@@ -70,10 +85,9 @@
         }
 
         const dailyLimitMs = (data.dailyLimitHours || 6) * 3600000;
-        const totalUsed = Object.values(tabData).reduce(
-          (sum, d) => sum + ((d && d.runtime) || 0),
-          0,
-        );
+        const totalUsed = Object.entries(tabData)
+          .filter(([d]) => !ignoreList.some((ig) => domainMatches(d, ig)))
+          .reduce((sum, [, d]) => sum + ((d && d.runtime) || 0), 0);
         const dailyProximity = dailyLimitMs > 0 ? totalUsed / dailyLimitMs : 0;
 
         callback(Math.max(siteProximity, dailyProximity));
@@ -108,18 +122,25 @@
     }
   }
 
+  function startRafIfNeeded() {
+    if (!rafId && enabled && proximity >= WARN_AT && hasMouse) {
+      rafId = requestAnimationFrame(tick);
+    }
+  }
+
   document.addEventListener(
     "mousemove",
     (e) => {
       mouseX = e.clientX;
       mouseY = e.clientY;
       hasMouse = true;
+      startRafIfNeeded();
     },
     { passive: true },
   );
 
   function tick() {
-    requestAnimationFrame(tick);
+    rafId = null;
 
     if (!enabled || proximity < WARN_AT || !hasMouse) {
       removeHalo();
@@ -135,8 +156,8 @@
     );
     const over = Math.min(Math.max(proximity - DANGER_AT, 0), 1);
 
-    const freq = 0.5 + climb * 2 + over * 3.5; // Hz
-    const pulse = (Math.sin(t * Math.PI * 2 * freq) + 1) / 2; // 0..1
+    const freq = 0.5 + climb * 2 + over * 3.5;
+    const pulse = (Math.sin(t * Math.PI * 2 * freq) + 1) / 2;
 
     const size = 24 + climb * 16 + over * 12 + pulse * 10;
     const blur = 12 + climb * 16 + over * 10 + pulse * 10;
@@ -158,17 +179,43 @@
       glowOpacity,
       0.85,
     )})`;
+
+    rafId = requestAnimationFrame(tick);
   }
 
   function poll() {
     computeProximity((p) => {
       proximity = p;
+      if (enabled && proximity >= WARN_AT && hasMouse) {
+        startRafIfNeeded();
+      } else {
+        removeHalo();
+      }
     });
   }
 
   poll();
   setInterval(poll, POLL_MS);
-  requestAnimationFrame(tick);
+
+  // Keep MV3 tracking accurate on long-lived visible tabs
+  setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    try {
+      chrome.runtime?.sendMessage?.({ type: "PAGE_ACTIVE" }, () => {
+        void chrome.runtime.lastError;
+      });
+    } catch {}
+  }, 20000);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      try {
+        chrome.runtime?.sendMessage?.({ type: "PAGE_ACTIVE" }, () => {
+          void chrome.runtime.lastError;
+        });
+      } catch {}
+    }
+  });
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
@@ -177,7 +224,8 @@
       changes.siteLimits ||
       changes.dailyLimitHours ||
       changes.ignoreList ||
-      changes.cursorAlertEnabled
+      changes.cursorAlertEnabled ||
+      changes.trackingPaused
     ) {
       poll();
     }

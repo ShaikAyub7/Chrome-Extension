@@ -1,56 +1,113 @@
+/* ═══════════════════════════ DASHBOARD PAGE (v5.0) ═══════════════════════════ */
+
+html:has(.dashboard-body) {
+  width: 100%;
+  height: auto;
+  overflow: auto;
+}
+
 .dashboard-body {
-  min-width: 0;
+  width: 100%;
+  height: auto;
+  min-height: 100vh;
+  overflow: auto;
   background: var(--bg-main);
-  font-family: "Inter", sans-serif;
+  font-family: var(--font);
 }
 
 .dash-shell {
-  max-width: 1040px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 32px 28px 48px;
+  padding: 28px 28px 56px;
 }
 
 .dash-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
+  gap: 16px;
 }
 
 .dash-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 1.7rem;
-  font-weight: 700;
+  gap: 12px;
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   color: var(--text-primary);
 }
 
 .dash-logo {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
 }
 
 .dash-date {
-  font-size: 1.3rem;
+  font-size: 1.2rem;
+  font-weight: 500;
   color: var(--text-muted);
+  margin-top: 1px;
+}
+
+.dash-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dash-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.dash-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+}
+.dash-icon-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
 }
 
 .dash-hero {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 300px 1fr;
   gap: 16px;
   margin-bottom: 16px;
 }
 
 .dash-ring-card,
 .dash-week-card,
-.dash-card {
+.dash-card,
+.dash-kpi {
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 20px;
+  box-shadow: 0 1px 3px var(--shadow);
 }
 
 .dash-ring-card {
@@ -76,28 +133,29 @@
 }
 
 .dash-ring-time {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 2.6rem;
-  font-weight: 600;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 2.5rem;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
 .dash-ring-sub {
-  font-size: 1.1rem;
+  font-size: 1.15rem;
   color: var(--text-muted);
   margin-top: 2px;
 }
 
 .dash-insight {
   margin-top: 14px;
-  font-size: 1.2rem;
-  color: var(--success);
+  font-size: 1.25rem;
+  font-weight: 600;
 }
 
 .dash-streak {
   margin-top: 8px;
-  font-size: 1.15rem;
-  color: var(--warning);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--accent);
 }
 
 .dash-week-card {
@@ -105,21 +163,85 @@
   flex-direction: column;
 }
 
+.dash-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
 .dash-week-chart-wrap {
   flex: 1;
-  min-height: 180px;
-  margin-top: 8px;
+  min-height: 200px;
+}
+
+.dash-hour-chart-wrap {
+  height: 240px;
 }
 
 .dash-card-label {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.08em;
   margin-bottom: 12px;
 }
 
+/* ── KPI Row ──────────────────────────────────────────────────────────────── */
+.dash-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.dash-kpi {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dash-kpi .dash-card-label {
+  margin-bottom: 4px;
+}
+.dash-kpi-val {
+  font-size: 2.4rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+}
+.dash-kpi-sub {
+  font-size: 1.15rem;
+  color: var(--text-muted);
+}
+
+.sound-btns {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  margin: 2px 0 4px;
+}
+.sound-btn {
+  flex: 1;
+  padding: 5px 8px;
+  border: none;
+  background: none;
+  border-radius: 999px;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.sound-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* ── Grid & Site List ─────────────────────────────────────────────────────── */
 .dash-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -136,7 +258,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 4px;
+  padding: 9px 4px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -145,37 +267,57 @@
 }
 
 .dash-site-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
+}
+
+.dash-site-logo {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  flex-shrink: 0;
+  background: var(--bg-card);
 }
 
 .dash-site-domain {
   flex: 1;
   font-size: 1.3rem;
+  font-weight: 600;
   color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-site-sessions {
+  font-size: 1.1rem;
+  color: var(--text-muted);
 }
 
 .dash-site-time {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 1.2rem;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
   color: var(--text-secondary);
 }
 
 .dash-empty {
   color: var(--text-muted);
-  font-size: 1.2rem;
-  padding: 12px 4px;
+  font-size: 1.25rem;
+  padding: 16px 4px;
 }
 
 #dashHeatmap .heatmap-cell {
   width: 100%;
+  height: 20px;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 820px) {
   .dash-hero,
-  .dash-grid {
+  .dash-grid,
+  .dash-kpi-row {
     grid-template-columns: 1fr;
   }
 }

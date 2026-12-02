@@ -19,20 +19,20 @@ document.addEventListener("DOMContentLoaded", () => {
 function handleTabClick(e) {
   const tab = e.currentTarget.dataset.tab;
   if (tab === "settings") {
-    setTimeout(renderSettingsExtras, 60);
+    setTimeout(renderSettingsExtras, 40);
   }
 }
 
 function renderSettingsExtras() {
   renderPanel("syncPanel", (el) => Sync.renderSyncPanel(el));
   renderPanel("calendarPanel", (el) => GoogleCalendar.renderCalendarPanel(el));
+  renderPanel("widgetPanel", (el) => Dashboard.renderWidgetPanel(el));
 }
 
 const _renderedPanels = new Set();
 function renderPanel(id, fn) {
   const el = document.getElementById(id);
-  if (!el) return;
-  if (_renderedPanels.has(id)) return;
+  if (!el || _renderedPanels.has(id)) return;
   _renderedPanels.add(id);
   fn(el);
 }
@@ -54,6 +54,11 @@ function hookSummaryTab() {
 
     Dashboard.enableDragSort(urlList, (newOrder) => {
       Dashboard.saveSiteOrder(newOrder);
+      const sortSel = document.getElementById("siteSortSelect");
+      if (sortSel) {
+        sortSel.value = "custom";
+        chrome.storage.local.set({ siteSortMode: "custom" });
+      }
     });
 
     if (stamped || urlList.querySelectorAll("[data-domain]").length) {

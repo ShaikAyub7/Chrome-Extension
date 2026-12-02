@@ -1,0 +1,162 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Stay Focused — Tab Time Tracker</title>
+    <link rel="icon" href="./images/image.png" />
+    <link rel="stylesheet" href="./lib/fa/css/fontawesome.min.css" />
+    <link rel="stylesheet" href="./lib/fa/css/solid.min.css" />
+    <link rel="stylesheet" href="./style.css" />
+    <style>
+      html, body {
+        width: 100%;
+        height: 100%;
+        overflow: auto;
+      }
+      .blocked-wrap {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background:
+          radial-gradient(circle at 20% 20%, var(--accent-light), transparent 45%),
+          radial-gradient(circle at 80% 80%, var(--danger-light), transparent 45%),
+          var(--bg-main);
+      }
+      .blocked-card {
+        width: 100%;
+        max-width: 480px;
+        background: var(--bg-panel);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        padding: 36px 32px;
+        text-align: center;
+        box-shadow: 0 24px 60px var(--shadow-md);
+      }
+      .shield-orb {
+        width: 72px;
+        height: 72px;
+        margin: 0 auto 20px;
+        border-radius: 20px;
+        background: var(--accent-light);
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2.8rem;
+        animation: breathe 3.6s ease-in-out infinite;
+      }
+      .shield-orb.limit {
+        background: var(--danger-light);
+        color: var(--danger);
+      }
+      @keyframes breathe {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.06); }
+      }
+      .blocked-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 1.15rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        color: var(--text-secondary);
+        margin-bottom: 14px;
+      }
+      .blocked-domain {
+        font-size: 2.4rem;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        color: var(--text-primary);
+        margin-bottom: 8px;
+        word-break: break-word;
+      }
+      .blocked-msg {
+        font-size: 1.4rem;
+        color: var(--text-secondary);
+        line-height: 1.5;
+        margin-bottom: 22px;
+      }
+      .blocked-timer-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: 12px;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        font-size: 1.8rem;
+        font-weight: 800;
+        color: var(--accent);
+        margin-bottom: 24px;
+        font-variant-numeric: tabular-nums;
+      }
+      .blocked-quote {
+        font-size: 1.25rem;
+        font-style: italic;
+        color: var(--text-muted);
+        padding: 14px 16px;
+        border-radius: 12px;
+        background: var(--bg-card);
+        margin-bottom: 24px;
+      }
+      .blocked-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      .blocked-actions .btn-primary,
+      .blocked-actions .btn-secondary {
+        padding: 10px 18px;
+        font-size: 1.3rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="blocked-wrap">
+      <div class="blocked-card">
+        <div class="shield-orb" id="shieldOrb">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div class="blocked-badge" id="blockedReasonBadge">
+          <i class="fa-solid fa-crosshairs"></i> Focus Shield
+        </div>
+        <h1 class="blocked-domain" id="blockedDomain">Blocked Site</h1>
+        <p class="blocked-msg" id="blockedMsg">
+          This site is paused while you focus on what matters.
+        </p>
+
+        <div class="blocked-timer-pill hidden" id="blockedTimerPill">
+          <i class="fa-solid fa-clock"></i>
+          <span id="blockedCountdown">--:--</span>
+        </div>
+
+        <div class="blocked-quote" id="blockedQuote">
+          "Focus is saying no to a hundred good ideas so you can say yes to one great one."
+        </div>
+
+        <div class="blocked-actions">
+          <button class="btn-primary" id="openDashBtn">
+            <i class="fa-solid fa-chart-pie"></i> Open Dashboard
+          </button>
+          <button class="btn-secondary" id="closeTabBtn">
+            <i class="fa-solid fa-xmark"></i> Close Tab
+          </button>
+          <button class="btn-secondary" id="snoozeBtn">
+            <i class="fa-solid fa-mug-hot"></i> 5m Break
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <script type="module" src="./blocked.js"></script>
+  </body>
+</html>

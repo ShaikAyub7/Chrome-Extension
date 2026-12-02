@@ -29,21 +29,21 @@ const countdown = document.getElementById("blockedCountdown");
 
 if (reason === "limit") {
   orb.classList.add("limit");
-  orb.innerHTML = '<i class="fa-solid fa-hourglass-end"></i>';
+  orb.innerHTML = '<i aria-hidden="true" class="lucide-icon lucide-hourglass"></i>';
   badge.innerHTML =
-    '<i class="fa-solid fa-gauge-high"></i> Daily Site Cap Reached';
+    '<i aria-hidden="true" class="lucide-icon lucide-gauge"></i> Daily Site Cap Reached';
   msg.textContent =
     used && limit
       ? `You've spent ${used}m on ${normalizeDomain(domain)} today (limit: ${limit}m).`
       : `You've reached your daily time limit for ${normalizeDomain(domain)}.`;
 } else if (reason === "calendar") {
   badge.innerHTML =
-    '<i class="fa-solid fa-calendar-check"></i> Calendar Meeting Focus';
+    '<i aria-hidden="true" class="lucide-icon lucide-calendar-check"></i> Calendar Meeting Focus';
   msg.textContent =
     "Distracting sites are automatically blocked during your scheduled event.";
 } else {
   badge.innerHTML =
-    '<i class="fa-solid fa-crosshairs"></i> Focus Session Active';
+    '<i aria-hidden="true" class="lucide-icon lucide-crosshair"></i> Focus Session Active';
   msg.textContent = "Stay locked in. This site is on your focus blocklist.";
 }
 

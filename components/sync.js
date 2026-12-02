@@ -6,7 +6,7 @@ export const Sync = (() => {
   const SYNC_KEYS = [
     "dailyLimitHours", "blockSites", "siteLimits",
     "scheduleRule", "ignoreList", "siteLabels",
-    "theme", "accentColor", "badgeMode",
+    "theme", "accentColor", "navbarStyle", "badgeMode",
     "strictSiteLimits", "autoCategorize", "cursorAlertEnabled",
   ];
 
@@ -126,10 +126,10 @@ export const Sync = (() => {
           </div>
           <div class="sync-btn-group">
             <button class="btn-primary sync-up-btn" id="syncUpBtn">
-              <i class="fa-solid fa-cloud-arrow-up"></i> Push
+              <i aria-hidden="true" class="lucide-icon lucide-cloud-upload"></i> Push
             </button>
             <button class="btn-secondary sync-down-btn" id="syncDownBtn">
-              <i class="fa-solid fa-cloud-arrow-down"></i> Pull
+              <i aria-hidden="true" class="lucide-icon lucide-cloud-download"></i> Pull
             </button>
           </div>
         </div>
@@ -138,18 +138,18 @@ export const Sync = (() => {
         <div class="divider"></div>
 
         <div class="card-label" style="margin: 12px 0 6px">
-          <i class="fa-solid fa-box-archive"></i> Presets &amp; Backups
+          <i aria-hidden="true" class="lucide-icon lucide-archive"></i> Presets &amp; Backups
         </div>
         <p class="card-hint">Export settings only, create a full history backup, or restore from JSON</p>
         <div class="preset-btn-row">
           <button class="btn-secondary" id="exportPresetBtn">
-            <i class="fa-solid fa-sliders"></i> Export Preset
+            <i aria-hidden="true" class="lucide-icon lucide-sliders-horizontal"></i> Export Preset
           </button>
           <button class="btn-primary" id="exportBackupBtn">
-            <i class="fa-solid fa-database"></i> Full Backup
+            <i aria-hidden="true" class="lucide-icon lucide-database"></i> Full Backup
           </button>
           <button class="btn-secondary" id="importPresetBtn">
-            <i class="fa-solid fa-file-arrow-up"></i> Restore / Import
+            <i aria-hidden="true" class="lucide-icon lucide-file-up"></i> Restore / Import
           </button>
           <input type="file" id="presetFileInput" accept=".json" style="display:none" />
         </div>

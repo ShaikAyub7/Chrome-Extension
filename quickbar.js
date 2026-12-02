@@ -290,6 +290,7 @@
 
   async function open() {
     overlay.classList.remove("hidden");
+    overlay.inert = false;
     input.value = "";
     selectedIdx = -1;
     render();
@@ -300,6 +301,10 @@
     render();
   }
   function close() {
+    if (overlay.contains(document.activeElement)) {
+      $("#cmdTrigger")?.focus({ preventScroll: true });
+    }
+    overlay.inert = true;
     overlay.classList.add("hidden");
   }
 

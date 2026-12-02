@@ -35,6 +35,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function initApp() {
     setupAppearance();
+    setupNavbar();
     setupTabs();
     setupLiveControls();
     setupSlider();
@@ -123,7 +124,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function markActiveAppearance(theme, accent) {
-    document.querySelectorAll(".theme-seg-btn").forEach((b) => {
+    document.querySelectorAll("#themeSeg .theme-seg-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.theme === theme);
     });
     document.querySelectorAll(".accent-dot").forEach((d) => {
@@ -132,8 +133,56 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // TAB SWITCHING
+  // NAVBAR
   // ═══════════════════════════════════════════════════════════════════════════
+  function setupNavbar() {
+    const menu = document.getElementById("popupMenu");
+    const shell = menu.parentElement;
+    const menuToggle = document.getElementById("menuToggle");
+    const choices = document.querySelectorAll("#navbarSeg [data-navbar-style]");
+
+    function setMenuOpen(isOpen) {
+      const label = isOpen ? "Close menu" : "Open menu";
+      menu.hidden = !isOpen;
+      menu.inert = !isOpen;
+      menuToggle.setAttribute("aria-expanded", String(isOpen));
+      menuToggle.setAttribute("aria-label", label);
+      menuToggle.title = label;
+      menuToggle.firstElementChild.classList.toggle("lucide-x", isOpen);
+      menuToggle.firstElementChild.classList.toggle("lucide-menu", !isOpen);
+    }
+
+    function applyNavbarStyle(value) {
+      const style = value === "classic" ? "classic" : "modern";
+      if (shell.dataset.navbar === style) return;
+      shell.dataset.navbar = style;
+      setMenuOpen(true);
+      choices.forEach((choice) => {
+        const selected = choice.dataset.navbarStyle === style;
+        choice.classList.toggle("active", selected);
+        choice.setAttribute("aria-pressed", String(selected));
+      });
+    }
+
+    menuToggle.addEventListener("click", () => setMenuOpen(menu.hidden));
+    choices.forEach((choice) => {
+      choice.addEventListener("click", () => {
+        const navbarStyle = choice.dataset.navbarStyle;
+        chrome.storage.local.set({ navbarStyle }, () => {
+          if (!chrome.runtime.lastError) applyNavbarStyle(navbarStyle);
+        });
+      });
+    });
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes.navbarStyle) {
+        applyNavbarStyle(changes.navbarStyle.newValue);
+      }
+    });
+    chrome.storage.local.get("navbarStyle", ({ navbarStyle }) => {
+      applyNavbarStyle(navbarStyle);
+    });
+  }
+
   function setupTabs() {
     const openDash = () =>
       chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") });
@@ -142,15 +191,17 @@ document.addEventListener("DOMContentLoaded", () => {
       ?.addEventListener("click", openDash);
     document.getElementById("brandBtn")?.addEventListener("click", openDash);
 
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
+    const tabButtons = document.querySelectorAll(".tab-btn");
+    tabButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
-        document
-          .querySelectorAll(".tab-btn")
-          .forEach((b) => b.classList.remove("active"));
+        tabButtons.forEach((button) => {
+          const isCurrent = button === btn;
+          button.classList.toggle("active", isCurrent);
+          button.setAttribute("aria-current", String(isCurrent));
+        });
         document
           .querySelectorAll(".tab-panel")
           .forEach((p) => p.classList.add("hidden"));
-        btn.classList.add("active");
         document
           .getElementById(`tab-${btn.dataset.tab}`)
           ?.classList.remove("hidden");
@@ -197,7 +248,7 @@ document.addEventListener("DOMContentLoaded", () => {
       txt.textContent = "Tracking paused";
       if (railBtn) {
         railBtn.classList.add("paused");
-        railBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+        railBtn.innerHTML = '<i aria-hidden="true" class="lucide-icon lucide-play"></i>';
         railBtn.title = "Resume tracking";
       }
       return;
@@ -205,7 +256,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (railBtn) {
       railBtn.classList.remove("paused");
-      railBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+      railBtn.innerHTML = '<i aria-hidden="true" class="lucide-icon lucide-pause"></i>';
       railBtn.title = "Pause tracking";
     }
 
@@ -486,7 +537,7 @@ document.addEventListener("DOMContentLoaded", () => {
                           </div>
                         </div>
                         <div class="site-badges">
-                          ${isBlocked ? '<i class="fa-solid fa-shield-halved site-lock-icon" title="Blocked in focus"></i>' : ""}
+                          ${isBlocked ? '<i aria-hidden="true" class="lucide-icon lucide-shield-half site-lock-icon" title="Blocked in focus"></i>' : ""}
                           ${capMin ? `<span class="site-cap-pill ${capOver ? "over" : ""}">${usedMin}/${capMin}m</span>` : ""}
                           <span class="site-duration">${fmtMs(runtime)}</span>
                         </div>
@@ -611,7 +662,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const ab = document.getElementById("alertBox");
     if (ab) {
       if (rawPct >= 100 && current.isSame(dayjs(), "day")) {
-        ab.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Daily browsing limit reached — consider taking a break.`;
+        ab.innerHTML = `<i aria-hidden="true" class="lucide-icon lucide-triangle-alert"></i> Daily browsing limit reached — consider taking a break.`;
         ab.classList.remove("hidden");
       } else {
         ab.classList.add("hidden");
@@ -766,7 +817,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const streak = computeStreakFromData(days, data, ignored, limitMs);
       const sb = document.getElementById("streakBadge");
       if (sb)
-        sb.innerHTML = `<i class="fa-solid fa-fire"></i> ${streak} day streak`;
+        sb.innerHTML = `<i aria-hidden="true" class="lucide-icon lucide-flame"></i> ${streak} day streak`;
       const sc = document.getElementById("streakCount");
       if (sc) sc.textContent = String(streak);
       const gs = document.getElementById("goalStatus");
@@ -1070,7 +1121,7 @@ document.addEventListener("DOMContentLoaded", () => {
       .map(
         (m) => `
       <div class="milestone-chip ${m.earned ? "earned" : ""}" title="${escapeHtml(m.desc)}">
-        <i class="fa-solid ${m.icon}"></i>
+        <i aria-hidden="true" class="lucide-icon ${m.icon}"></i>
         <span class="milestone-title">${escapeHtml(m.title)}</span>
       </div>`,
       )
@@ -1120,7 +1171,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const today = dayjs().format("ddd MMM DD YYYY");
     const count =
       pomoStats?.dateKey === today ? pomoStats.completedToday || 0 : 0;
-    el.innerHTML = `<i class="fa-solid fa-check"></i> ${count} today`;
+    el.innerHTML = `<i aria-hidden="true" class="lucide-icon lucide-check"></i> ${count} today`;
   }
 
   function startPomoInterval(writeStorage = true) {
@@ -1128,7 +1179,7 @@ document.addEventListener("DOMContentLoaded", () => {
     pomoRunning = true;
     const startBtn = document.getElementById("pomoStart");
     if (startBtn)
-      startBtn.innerHTML = '<i class="fa-solid fa-pause"></i> Pause';
+      startBtn.innerHTML = '<i aria-hidden="true" class="lucide-icon lucide-pause"></i> Pause';
     const timerEl = document.getElementById("pomoTimer");
     if (timerEl) timerEl.className = "pomo-timer running";
     setPomoStatus("running", "Focus session running…");
@@ -1159,7 +1210,7 @@ document.addEventListener("DOMContentLoaded", () => {
           clearInterval(pomoInterval);
           pomoRunning = false;
           if (startBtn)
-            startBtn.innerHTML = '<i class="fa-solid fa-play"></i> Start';
+            startBtn.innerHTML = '<i aria-hidden="true" class="lucide-icon lucide-play"></i> Start';
           if (timerEl) timerEl.className = "pomo-timer done";
           setPomoStatus("done", "🎉 Session complete!");
           pomoMin = 0;
@@ -1178,7 +1229,7 @@ document.addEventListener("DOMContentLoaded", () => {
           clearInterval(pomoInterval);
           pomoRunning = false;
           if (startBtn)
-            startBtn.innerHTML = '<i class="fa-solid fa-play"></i> Start';
+            startBtn.innerHTML = '<i aria-hidden="true" class="lucide-icon lucide-play"></i> Start';
           if (timerEl) timerEl.className = "pomo-timer done";
           setPomoStatus("done", "🎉 Session complete!");
         }
@@ -1234,7 +1285,7 @@ document.addEventListener("DOMContentLoaded", () => {
           focusMode: { active: false, pausedRemainingMs: remMs, durationMin },
         });
         document.getElementById("pomoStart").innerHTML =
-          '<i class="fa-solid fa-play"></i> Resume';
+          '<i aria-hidden="true" class="lucide-icon lucide-play"></i> Resume';
         document.getElementById("pomoTimer").className = "pomo-timer";
         setPomoStatus("", "Paused");
         return;
@@ -1251,7 +1302,7 @@ document.addEventListener("DOMContentLoaded", () => {
       pomoTotalSec = pomoMin * 60;
       updatePomoDisplay();
       document.getElementById("pomoStart").innerHTML =
-        '<i class="fa-solid fa-play"></i> Start';
+        '<i aria-hidden="true" class="lucide-icon lucide-play"></i> Start';
       document.getElementById("pomoTimer").className = "pomo-timer";
       setPomoStatus("", "Ready to focus");
       chrome.storage.local.set({ focusMode: { active: false } });

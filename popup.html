@@ -3,9 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Tab Time Tracker</title>
-    <link rel="stylesheet" href="./lib/fa/css/fontawesome.min.css" />
-    <link rel="stylesheet" href="./lib/fa/css/solid.min.css" />
-    <link rel="stylesheet" href="./lib/fa/css/regular.min.css" />
+    <link rel="stylesheet" href="./lib/lucide/lucide.css" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./features.css" />
     <script src="./lib/chart.umd.js"></script>
@@ -13,65 +11,80 @@
   </head>
   <body>
     <div id="appScreen">
-      <div class="app-shell">
-        <aside class="rail">
+      <div class="app-shell" data-navbar="modern">
+        <header class="menu-bar" id="popupMenu">
           <button
             id="brandBtn"
-            class="rail-logo"
+            class="menu-brand"
             title="Tab Time Tracker — Open Dashboard"
+            aria-label="Open Tab Time Tracker dashboard"
           >
             <img src="./images/image.png" alt="Tab Time Tracker" />
           </button>
 
-          <nav class="tab-nav">
-            <button class="tab-btn active" data-tab="summary" title="Today">
-              <i class="fa-solid fa-chart-pie"></i>
+          <nav class="tab-nav" aria-label="Popup sections">
+            <button class="tab-btn active" data-tab="summary" aria-current="true">
+              <i aria-hidden="true" class="lucide-icon lucide-chart-pie"></i>
               <span class="tab-label">Today</span>
             </button>
-            <button class="tab-btn" data-tab="analytics" title="Trends">
-              <i class="fa-solid fa-chart-line"></i>
+            <button class="tab-btn" data-tab="analytics">
+              <i aria-hidden="true" class="lucide-icon lucide-chart-line"></i>
               <span class="tab-label">Trends</span>
             </button>
-            <button class="tab-btn" data-tab="focus" title="Focus">
-              <i class="fa-solid fa-crosshairs"></i>
+            <button class="tab-btn" data-tab="focus">
+              <i aria-hidden="true" class="lucide-icon lucide-crosshair"></i>
               <span class="tab-label">Focus</span>
             </button>
-            <button class="tab-btn" data-tab="settings" title="Settings">
-              <i class="fa-solid fa-gear"></i>
+            <button class="tab-btn" data-tab="settings">
+              <i aria-hidden="true" class="lucide-icon lucide-settings"></i>
               <span class="tab-label">Settings</span>
             </button>
           </nav>
 
-          <div class="rail-footer">
+          <div class="menu-actions">
             <button
               id="pauseTrackingBtn"
-              class="rail-btn"
+              class="menu-action menu-pause"
               title="Pause / Resume tracking"
             >
-              <i class="fa-solid fa-pause"></i>
+              <i aria-hidden="true" class="lucide-icon lucide-pause"></i>
             </button>
             <button
               id="openDashboard"
-              class="rail-btn"
+              class="menu-action"
               title="Open full dashboard"
+              aria-label="Open full dashboard"
             >
-              <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              <span class="menu-dashboard-label">Dashboard</span>
+              <i aria-hidden="true" class="lucide-icon lucide-external-link"></i>
             </button>
           </div>
-        </aside>
+        </header>
+
+        <button
+          type="button"
+          class="menu-toggle"
+          id="menuToggle"
+          aria-controls="popupMenu"
+          aria-expanded="true"
+          aria-label="Close menu"
+          title="Close menu"
+        >
+          <i aria-hidden="true" class="lucide-icon lucide-x"></i>
+        </button>
 
         <main class="stage">
           <header class="topbar">
             <div class="date-nav">
               <button id="prevDay" class="icon-btn" title="Previous day">
-                <i class="fa-solid fa-chevron-left"></i>
+                <i aria-hidden="true" class="lucide-icon lucide-chevron-left"></i>
               </button>
               <label class="date-pill" title="Pick a date">
                 <span id="dateLabel">Today</span>
                 <input type="date" id="calendarInput" />
               </label>
               <button id="nextDay" class="icon-btn" title="Next day">
-                <i class="fa-solid fa-chevron-right"></i>
+                <i aria-hidden="true" class="lucide-icon lucide-chevron-right"></i>
               </button>
               <span id="selectedDate" class="hidden"></span>
             </div>
@@ -90,7 +103,7 @@
               class="cmd-trigger"
               title="Quick command (/)"
             >
-              <i class="fa-solid fa-terminal"></i>
+              <i aria-hidden="true" class="lucide-icon lucide-terminal"></i>
               <span>Quick command…</span>
               <kbd>/</kbd>
             </button>
@@ -135,7 +148,7 @@
 
                 <div class="hero-side">
                   <span id="streakBadge" class="streak-badge">
-                    <i class="fa-solid fa-fire"></i> 0 day streak
+                    <i aria-hidden="true" class="lucide-icon lucide-flame"></i> 0 day streak
                   </span>
                   <span id="goalStatus" class="goal-status"></span>
                 </div>
@@ -179,13 +192,13 @@
                         class="icon-btn"
                         title="Filter sites"
                       >
-                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <i aria-hidden="true" class="lucide-icon lucide-search"></i>
                       </button>
                       <button
                         class="delete-data icon-btn"
                         title="Delete this day's data"
                       >
-                        <i class="fa-solid fa-trash"></i>
+                        <i aria-hidden="true" class="lucide-icon lucide-trash"></i>
                       </button>
                     </div>
                   </div>
@@ -314,7 +327,7 @@
                   <div class="pomo-head">
                     <div class="card-label" style="margin: 0">Pomodoro</div>
                     <span class="pomo-done-pill" id="pomoDonePill">
-                      <i class="fa-solid fa-check"></i> 0 today
+                      <i aria-hidden="true" class="lucide-icon lucide-check"></i> 0 today
                     </span>
                   </div>
                   <div class="pomodoro-box">
@@ -341,10 +354,10 @@
                     </div>
                     <div class="pomo-btn-row">
                       <button class="btn-primary" id="pomoStart">
-                        <i class="fa-solid fa-play"></i> Start
+                        <i aria-hidden="true" class="lucide-icon lucide-play"></i> Start
                       </button>
                       <button class="btn-secondary" id="pomoReset">
-                        <i class="fa-solid fa-rotate-left"></i> Reset
+                        <i aria-hidden="true" class="lucide-icon lucide-undo-2"></i> Reset
                       </button>
                     </div>
                     <div class="pomo-status" id="pomoStatus">
@@ -361,7 +374,7 @@
                       class="text-input"
                     />
                     <button class="btn-add" id="addBlockSite" title="Add">
-                      <i class="fa-solid fa-plus"></i>
+                      <i aria-hidden="true" class="lucide-icon lucide-plus"></i>
                     </button>
                   </div>
                   <div id="blockQuickSuggest" class="quick-suggest-row"></div>
@@ -390,7 +403,7 @@
                       max="480"
                     />
                     <button class="btn-add" id="addSiteLimit" title="Add">
-                      <i class="fa-solid fa-plus"></i>
+                      <i aria-hidden="true" class="lucide-icon lucide-plus"></i>
                     </button>
                   </div>
                   <ul class="site-limit-list" id="siteLimitList"></ul>
@@ -441,7 +454,7 @@
                       />
                     </div>
                     <button class="btn-primary block" id="saveSchedule">
-                      <i class="fa-solid fa-floppy-disk"></i> Save schedule
+                      <i aria-hidden="true" class="lucide-icon lucide-save"></i> Save schedule
                     </button>
                     <div class="schedule-status" id="scheduleStatus"></div>
                   </div>
@@ -472,7 +485,7 @@
                     <span class="streak-display">
                       <span class="streak-num" id="streakCount">0</span>
                       <span class="streak-label">
-                        <i class="fa-solid fa-fire"></i> day streak
+                        <i aria-hidden="true" class="lucide-icon lucide-flame"></i> day streak
                       </span>
                     </span>
                   </div>
@@ -494,16 +507,25 @@
                   <div class="card-label">Appearance</div>
                   <div class="theme-seg" id="themeSeg">
                     <button class="theme-seg-btn" data-theme="light">
-                      <i class="fa-solid fa-sun"></i> Light
+                      <i aria-hidden="true" class="lucide-icon lucide-sun"></i> Light
                     </button>
                     <button class="theme-seg-btn" data-theme="dark">
-                      <i class="fa-solid fa-moon"></i> Dark
+                      <i aria-hidden="true" class="lucide-icon lucide-moon"></i> Dark
                     </button>
                     <button class="theme-seg-btn" data-theme="auto">
-                      <i class="fa-solid fa-circle-half-stroke"></i> Auto
+                      <i aria-hidden="true" class="lucide-icon lucide-contrast"></i> Auto
                     </button>
                   </div>
                   <div class="accent-row" id="accentSwatches"></div>
+                  <div class="card-label navbar-label" id="navbarLabel">Navbar</div>
+                  <div class="theme-seg navbar-seg" id="navbarSeg" role="group" aria-labelledby="navbarLabel">
+                    <button type="button" class="theme-seg-btn active" data-navbar-style="modern" aria-pressed="true">
+                      <i aria-hidden="true" class="lucide-icon lucide-panel-bottom"></i> Modern
+                    </button>
+                    <button type="button" class="theme-seg-btn" data-navbar-style="classic" aria-pressed="false">
+                      <i aria-hidden="true" class="lucide-icon lucide-panel-left"></i> Classic
+                    </button>
+                  </div>
                 </div>
 
                 <div class="panel">
@@ -543,7 +565,7 @@
                       class="text-input"
                     />
                     <button class="btn-add" id="addIgnore" title="Add">
-                      <i class="fa-solid fa-plus"></i>
+                      <i aria-hidden="true" class="lucide-icon lucide-plus"></i>
                     </button>
                   </div>
                   <ul class="tag-list" id="ignoreList"></ul>
@@ -562,14 +584,14 @@
                   </p>
                   <div class="export-btns">
                     <button class="btn-primary" id="exportCSV">
-                      <i class="fa-solid fa-file-csv"></i> CSV
+                      <i aria-hidden="true" class="lucide-icon lucide-file-spreadsheet"></i> CSV
                     </button>
                     <button class="btn-secondary" id="exportJSON">
-                      <i class="fa-solid fa-file-code"></i> JSON
+                      <i aria-hidden="true" class="lucide-icon lucide-file-json"></i> JSON
                     </button>
                   </div>
                   <button class="btn-danger block" id="clearAllData">
-                    <i class="fa-solid fa-trash"></i> Clear all data
+                    <i aria-hidden="true" class="lucide-icon lucide-trash"></i> Clear all data
                   </button>
                 </div>
 
@@ -596,10 +618,10 @@
     </div>
 
     <!-- command layout -->
-    <div class="cmd-overlay hidden" id="cmdOverlay">
+    <div class="cmd-overlay hidden" id="cmdOverlay" inert>
       <div class="cmd-box" role="dialog" aria-label="Quick command">
         <div class="cmd-input-row">
-          <i class="fa-solid fa-terminal"></i>
+          <i aria-hidden="true" class="lucide-icon lucide-terminal"></i>
           <input
             id="cmdInput"
             type="text"

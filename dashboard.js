@@ -251,8 +251,8 @@ function renderDashboard() {
       const themeBtn = document.getElementById("dashThemeBtn");
       if (themeBtn) {
         themeBtn.innerHTML = isDark
-          ? '<i class="fa-solid fa-sun"></i>'
-          : '<i class="fa-solid fa-moon"></i>';
+          ? '<i aria-hidden="true" class="lucide-icon lucide-sun"></i>'
+          : '<i aria-hidden="true" class="lucide-icon lucide-moon"></i>';
       }
 
       const ignored = data.ignoreList || [];
@@ -366,7 +366,7 @@ function renderInsight(total, week, data, ignored) {
 function renderStreak(streak) {
   const el = document.getElementById("dashStreak");
   el.innerHTML = streak
-    ? `<i class="fa-solid fa-fire"></i> ${streak} day streak`
+    ? `<i aria-hidden="true" class="lucide-icon lucide-flame"></i> ${streak} day streak`
     : "No active streak yet";
 }
 
@@ -548,7 +548,7 @@ function renderMilestones(items) {
     .map(
       (m) => `
     <div class="milestone-chip ${m.earned ? "earned" : ""}" title="${m.desc}">
-      <i class="fa-solid ${m.icon}"></i>
+      <i aria-hidden="true" class="lucide-icon ${m.icon}"></i>
       <span class="milestone-title">${m.title}</span>
     </div>`,
     )

@@ -21,6 +21,18 @@ html:has(.dashboard-body) {
   padding: 28px 28px 56px;
 }
 
+.dash-shell > :is(header, section) {
+  animation: content-enter var(--motion-enter) var(--motion-ease) backwards;
+}
+
+.dash-shell > section:nth-of-type(2) {
+  animation-delay: 40ms;
+}
+
+.dash-shell > section:nth-of-type(n + 3) {
+  animation-delay: 80ms;
+}
+
 .dash-header {
   display: flex;
   align-items: center;
@@ -84,8 +96,9 @@ html:has(.dashboard-body) {
   justify-content: center;
   font-size: 1.4rem;
   transition:
-    border-color 0.15s,
-    color 0.15s;
+    border-color var(--motion-fast),
+    color var(--motion-fast),
+    scale var(--motion-fast) var(--motion-ease);
 }
 .dash-icon-btn:hover {
   border-color: var(--border-strong);

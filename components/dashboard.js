@@ -258,7 +258,7 @@ export const Dashboard = (() => {
       className: "mini-clock",
     });
     el.style.display = "none";
-    el.innerHTML = `<i class="fa-regular fa-clock"></i> <span id="mini-clock-time">--:--:--</span>`;
+    el.innerHTML = `<i aria-hidden="true" class="lucide-icon lucide-clock"></i> <span id="mini-clock-time">--:--:--</span>`;
     document.body.appendChild(el);
     const tick = () => {
       const t = document.getElementById("mini-clock-time");

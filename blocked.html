@@ -4,8 +4,7 @@
     <meta charset="utf-8" />
     <title>Stay Focused — Tab Time Tracker</title>
     <link rel="icon" href="./images/image.png" />
-    <link rel="stylesheet" href="./lib/fa/css/fontawesome.min.css" />
-    <link rel="stylesheet" href="./lib/fa/css/solid.min.css" />
+    <link rel="stylesheet" href="./lib/lucide/lucide.css" />
     <link rel="stylesheet" href="./style.css" />
     <style>
       html, body {
@@ -33,6 +32,7 @@
         padding: 36px 32px;
         text-align: center;
         box-shadow: 0 24px 60px var(--shadow-md);
+        animation: content-enter var(--motion-enter) var(--motion-ease);
       }
       .shield-orb {
         width: 72px;
@@ -45,15 +45,11 @@
         align-items: center;
         justify-content: center;
         font-size: 2.8rem;
-        animation: breathe 3.6s ease-in-out infinite;
+        animation: content-enter var(--motion-enter) var(--motion-ease) 45ms backwards;
       }
       .shield-orb.limit {
         background: var(--danger-light);
         color: var(--danger);
-      }
-      @keyframes breathe {
-        0%, 100% { transform: scale(1); }
-        50% { transform: scale(1.06); }
       }
       .blocked-badge {
         display: inline-flex;
@@ -124,10 +120,10 @@
     <main class="blocked-wrap">
       <div class="blocked-card">
         <div class="shield-orb" id="shieldOrb">
-          <i class="fa-solid fa-shield-halved"></i>
+          <i aria-hidden="true" class="lucide-icon lucide-shield-half"></i>
         </div>
         <div class="blocked-badge" id="blockedReasonBadge">
-          <i class="fa-solid fa-crosshairs"></i> Focus Shield
+          <i aria-hidden="true" class="lucide-icon lucide-crosshair"></i> Focus Shield
         </div>
         <h1 class="blocked-domain" id="blockedDomain">Blocked Site</h1>
         <p class="blocked-msg" id="blockedMsg">
@@ -135,7 +131,7 @@
         </p>
 
         <div class="blocked-timer-pill hidden" id="blockedTimerPill">
-          <i class="fa-solid fa-clock"></i>
+          <i aria-hidden="true" class="lucide-icon lucide-clock"></i>
           <span id="blockedCountdown">--:--</span>
         </div>
 
@@ -145,13 +141,13 @@
 
         <div class="blocked-actions">
           <button class="btn-primary" id="openDashBtn">
-            <i class="fa-solid fa-chart-pie"></i> Open Dashboard
+            <i aria-hidden="true" class="lucide-icon lucide-chart-pie"></i> Open Dashboard
           </button>
           <button class="btn-secondary" id="closeTabBtn">
-            <i class="fa-solid fa-xmark"></i> Close Tab
+            <i aria-hidden="true" class="lucide-icon lucide-x"></i> Close Tab
           </button>
           <button class="btn-secondary" id="snoozeBtn">
-            <i class="fa-solid fa-mug-hot"></i> 5m Break
+            <i aria-hidden="true" class="lucide-icon lucide-coffee"></i> 5m Break
           </button>
         </div>
       </div>

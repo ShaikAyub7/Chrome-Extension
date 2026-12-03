@@ -54,7 +54,6 @@ A lightweight, privacy-first browser extension that tracks your time per site, w
 
 **Extras**
 - Optional sync of your settings across devices via your browser account
-- Optional Google Calendar integration to auto-block distracting sites during meetings
 - Export your data anytime as CSV or JSON
 
 ---
@@ -121,14 +120,14 @@ To update later: pull the latest changes (or download the new ZIP), then click t
 ├── manifest.json           Extension manifest (Manifest V3)
 ├── background.js           Service worker: tab tracking, alarms, notifications
 ├── content.js / script.js  Popup UI logic
-├── features.js             Wires up Dashboard, Sync & Calendar modules
+├── features.js             Wires up Dashboard and Sync modules
 ├── popup.html               Popup UI markup
 ├── style.css / features.css Popup styling
 ├── components/
 │   ├── cursor-alert.js     Content script: the glowing cursor warning
 │   ├── dashboard.js        Site ordering & mini clock
 │   ├── sync.js             Cross-device settings sync
-│   └── google-calendar.js  Calendar-based auto-block
+│   └── google-calendar.js  Disabled integration kept for future development
 ├── images/                  Icons and logo
 └── docs/                    README assets
 ```

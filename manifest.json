@@ -11,10 +11,6 @@
     "notifications",
     "alarms"
   ],
-  "oauth2": {
-    "client_id": "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com",
-    "scopes": ["https://www.googleapis.com/auth/calendar.readonly"]
-  },
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -51,9 +47,5 @@
     "16": "images/image.png",
     "48": "images/image.png",
     "128": "images/image.png"
-  },
-  "host_permissions": [
-    "https://www.googleapis.com/*",
-    "https://accounts.google.com/*"
-  ]
+  }
 }

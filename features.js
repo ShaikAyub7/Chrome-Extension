@@ -1,6 +1,5 @@
 import { Dashboard } from "./components/dashboard.js";
 import { Sync } from "./components/sync.js";
-import { GoogleCalendar } from "./components/google-calendar.js";
 
 document.addEventListener("DOMContentLoaded", () => {
   Dashboard.initMiniClock();
@@ -10,10 +9,6 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   hookSummaryTab();
-
-  chrome.runtime.onMessage.addListener((msg) => {
-    if (msg.type === "CALENDAR_CHECK") GoogleCalendar.checkAndBlock();
-  });
 });
 
 function handleTabClick(e) {
@@ -25,7 +20,6 @@ function handleTabClick(e) {
 
 function renderSettingsExtras() {
   renderPanel("syncPanel", (el) => Sync.renderSyncPanel(el));
-  renderPanel("calendarPanel", (el) => GoogleCalendar.renderCalendarPanel(el));
   renderPanel("widgetPanel", (el) => Dashboard.renderWidgetPanel(el));
 }
 

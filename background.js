@@ -3,7 +3,6 @@ import { normalizeDomain, domainMatches } from "./components/smart-labels.js";
 const HEARTBEAT_ALARM = "trackingHeartbeat";
 const MIDNIGHT_ALARM = "midnight";
 const POMO_ALARM = "pomoEnd";
-const CALENDAR_ALARM = "calendarCheck";
 const MAX_GAP_MS = 10 * 60 * 1000;
 
 let memState = {
@@ -314,7 +313,9 @@ async function updateBadge(
     }
 
     const fm = data.focusMode;
-    if (fm?.active && fm.endTime && fm.endTime > Date.now()) {
+    if (
+      fm?.active && !fm.calendarTriggered && fm.endTime && fm.endTime > Date.now()
+    ) {
       const remMin = Math.max(1, Math.ceil((fm.endTime - Date.now()) / 60000));
       await chrome.action.setBadgeText({ text: `${remMin}m` });
       await chrome.action.setBadgeBackgroundColor({ color: "#12945a" });
@@ -397,7 +398,7 @@ async function checkBlockingForTab(tabId, url) {
   if (snoozes[norm] && snoozes[norm] > now) return false;
 
   const fm = data.focusMode;
-  if (fm?.active) {
+  if (fm?.active && !fm.calendarTriggered) {
     if (fm.endTime && now > fm.endTime) {
       await handleFocusComplete();
     } else {
@@ -405,7 +406,7 @@ async function checkBlockingForTab(tabId, url) {
       if (blocked.some((b) => domainMatches(domain, b))) {
         redirectToBlocked(tabId, {
           domain,
-          reason: fm.calendarTriggered ? "calendar" : "focus",
+          reason: "focus",
           url,
         });
         return true;
@@ -537,7 +538,7 @@ async function handleFocusComplete() {
     "focusMode",
     "pomoStats",
   ]);
-  if (!focusMode?.active) return;
+  if (!focusMode?.active || focusMode.calendarTriggered) return;
 
   const today = todayKey();
   const prev = pomoStats || {
@@ -670,7 +671,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.focusMode) {
     const fm = changes.focusMode.newValue;
-    if (fm?.active && fm.endTime) {
+    if (fm?.active && !fm.calendarTriggered && fm.endTime) {
       chrome.alarms.create(POMO_ALARM, { when: fm.endTime });
       chrome.tabs.query({ active: true, lastFocusedWindow: true }, (tabs) => {
         if (tabs[0]?.id && tabs[0]?.url)
@@ -709,10 +710,8 @@ async function ensureAlarms() {
         periodInMinutes: 1440,
       });
     }
-    const cal = await chrome.alarms.get(CALENDAR_ALARM);
-    if (!cal) {
-      chrome.alarms.create(CALENDAR_ALARM, { periodInMinutes: 5 });
-    }
+    // Clean up the recurring alarm left by older versions.
+    await chrome.alarms.clear("calendarCheck");
   } catch {}
 }
 
@@ -743,17 +742,6 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 
   if (alarm.name === POMO_ALARM) {
     handleFocusComplete();
-    return;
-  }
-
-  if (alarm.name === CALENDAR_ALARM) {
-    chrome.storage.local.get(
-      "calendarBlockEnabled",
-      ({ calendarBlockEnabled }) => {
-        if (!calendarBlockEnabled) return;
-        chrome.runtime.sendMessage({ type: "CALENDAR_CHECK" }).catch(() => {});
-      },
-    );
   }
 });
 

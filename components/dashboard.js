@@ -70,10 +70,10 @@ export const Dashboard = (() => {
             (w) => `
           <label class="widget-toggle-item">
             <span>${w.label}</span>
-            <label class="switch">
+            <span class="switch">
               <input type="checkbox" data-wid="${w.id}" ${w.enabled ? "checked" : ""}>
               <span class="slider round"></span>
-            </label>
+            </span>
           </label>`,
           )
           .join("")}

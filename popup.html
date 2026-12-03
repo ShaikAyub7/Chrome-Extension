@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="en" class="popup-page">
   <head>
     <meta charset="utf-8" />
     <title>Tab Time Tracker</title>
@@ -12,66 +12,68 @@
   <body>
     <div id="appScreen">
       <div class="app-shell" data-navbar="modern">
-        <header class="menu-bar" id="popupMenu">
+        <div class="menu-dock">
+          <header class="menu-bar" id="popupMenu">
+            <button
+              id="brandBtn"
+              class="menu-brand"
+              title="Tab Time Tracker — Open Dashboard"
+              aria-label="Open Tab Time Tracker dashboard"
+            >
+              <img src="./images/image.png" alt="Tab Time Tracker" />
+            </button>
+
+            <nav class="tab-nav" aria-label="Popup sections">
+              <button class="tab-btn active" data-tab="summary" aria-current="true" aria-label="Today" title="Today">
+                <i aria-hidden="true" class="lucide-icon lucide-chart-pie"></i>
+                <span class="tab-label">Today</span>
+              </button>
+              <button class="tab-btn" data-tab="analytics" aria-label="Trends" title="Trends">
+                <i aria-hidden="true" class="lucide-icon lucide-chart-line"></i>
+                <span class="tab-label">Trends</span>
+              </button>
+              <button class="tab-btn" data-tab="focus" aria-label="Focus" title="Focus">
+                <i aria-hidden="true" class="lucide-icon lucide-crosshair"></i>
+                <span class="tab-label">Focus</span>
+              </button>
+              <button class="tab-btn" data-tab="settings" aria-label="Settings" title="Settings">
+                <i aria-hidden="true" class="lucide-icon lucide-settings"></i>
+                <span class="tab-label">Settings</span>
+              </button>
+            </nav>
+
+            <div class="menu-actions">
+              <button
+                id="pauseTrackingBtn"
+                class="menu-action menu-pause"
+                title="Pause tracking"
+              >
+                <i aria-hidden="true" class="lucide-icon lucide-pause"></i>
+              </button>
+              <button
+                id="openDashboard"
+                class="menu-action"
+                title="Open full dashboard"
+                aria-label="Open full dashboard"
+              >
+                <span class="menu-dashboard-label">Dashboard</span>
+                <i aria-hidden="true" class="lucide-icon lucide-external-link"></i>
+              </button>
+            </div>
+          </header>
+
           <button
-            id="brandBtn"
-            class="menu-brand"
-            title="Tab Time Tracker — Open Dashboard"
-            aria-label="Open Tab Time Tracker dashboard"
+            type="button"
+            class="menu-toggle"
+            id="menuToggle"
+            aria-controls="popupMenu"
+            aria-expanded="true"
+            aria-label="Close menu"
+            title="Close menu"
           >
-            <img src="./images/image.png" alt="Tab Time Tracker" />
+            <i aria-hidden="true" class="lucide-icon lucide-x"></i>
           </button>
-
-          <nav class="tab-nav" aria-label="Popup sections">
-            <button class="tab-btn active" data-tab="summary" aria-current="true">
-              <i aria-hidden="true" class="lucide-icon lucide-chart-pie"></i>
-              <span class="tab-label">Today</span>
-            </button>
-            <button class="tab-btn" data-tab="analytics">
-              <i aria-hidden="true" class="lucide-icon lucide-chart-line"></i>
-              <span class="tab-label">Trends</span>
-            </button>
-            <button class="tab-btn" data-tab="focus">
-              <i aria-hidden="true" class="lucide-icon lucide-crosshair"></i>
-              <span class="tab-label">Focus</span>
-            </button>
-            <button class="tab-btn" data-tab="settings">
-              <i aria-hidden="true" class="lucide-icon lucide-settings"></i>
-              <span class="tab-label">Settings</span>
-            </button>
-          </nav>
-
-          <div class="menu-actions">
-            <button
-              id="pauseTrackingBtn"
-              class="menu-action menu-pause"
-              title="Pause / Resume tracking"
-            >
-              <i aria-hidden="true" class="lucide-icon lucide-pause"></i>
-            </button>
-            <button
-              id="openDashboard"
-              class="menu-action"
-              title="Open full dashboard"
-              aria-label="Open full dashboard"
-            >
-              <span class="menu-dashboard-label">Dashboard</span>
-              <i aria-hidden="true" class="lucide-icon lucide-external-link"></i>
-            </button>
-          </div>
-        </header>
-
-        <button
-          type="button"
-          class="menu-toggle"
-          id="menuToggle"
-          aria-controls="popupMenu"
-          aria-expanded="true"
-          aria-label="Close menu"
-          title="Close menu"
-        >
-          <i aria-hidden="true" class="lucide-icon lucide-x"></i>
-        </button>
+        </div>
 
         <main class="stage">
           <header class="topbar">
@@ -81,7 +83,7 @@
               </button>
               <label class="date-pill" title="Pick a date">
                 <span id="dateLabel">Today</span>
-                <input type="date" id="calendarInput" />
+                <input type="date" id="calendarInput" aria-label="Pick a date" />
               </label>
               <button id="nextDay" class="icon-btn" title="Next day">
                 <i aria-hidden="true" class="lucide-icon lucide-chevron-right"></i>
@@ -102,6 +104,7 @@
               id="cmdTrigger"
               class="cmd-trigger"
               title="Quick command (/)"
+              aria-label="Quick command"
             >
               <i aria-hidden="true" class="lucide-icon lucide-terminal"></i>
               <span>Quick command…</span>
@@ -109,7 +112,7 @@
             </button>
           </header>
 
-          <div class="stage-body">
+          <div class="stage-body" tabindex="0" role="region" aria-label="Popup content">
             <div id="tab-summary" class="tab-panel active">
               <div class="alert-banner hidden" id="alertBox"></div>
 
@@ -493,6 +496,7 @@
                     <input
                       type="range"
                       id="dailyLimitSlider"
+                      aria-label="Daily limit in hours"
                       min="1"
                       max="16"
                       step="1"
@@ -530,15 +534,15 @@
 
                 <div class="panel">
                   <div class="card-label">Tracking &amp; badge</div>
-                  <div class="schedule-row" style="margin-bottom: 8px">
-                    <label>Toolbar badge</label>
+                  <div class="schedule-row">
+                    <label for="badgeModeSelect">Toolbar badge</label>
                     <select id="badgeModeSelect" class="label-select">
                       <option value="time">Today's time</option>
                       <option value="percent">% of limit</option>
                       <option value="off">Off</option>
                     </select>
                   </div>
-                  <div class="schedule-row" style="margin-bottom: 8px">
+                  <div class="schedule-row">
                     <label for="autoCatToggle">Auto-categorize sites</label>
                     <label class="switch">
                       <input type="checkbox" id="autoCatToggle" checked />
@@ -561,10 +565,11 @@
                     <input
                       type="text"
                       id="ignoreInput"
+                      aria-label="Domain to ignore"
                       placeholder="e.g. localhost"
                       class="text-input"
                     />
-                    <button class="btn-add" id="addIgnore" title="Add">
+                    <button class="btn-add" id="addIgnore" title="Add to ignore list" aria-label="Add to ignore list">
                       <i aria-hidden="true" class="lucide-icon lucide-plus"></i>
                     </button>
                   </div>
@@ -595,7 +600,7 @@
                   </button>
                 </div>
 
-                <div class="panel">
+                <div class="panel full-width">
                   <div class="card-label">Today widgets</div>
                   <div id="widgetPanel"></div>
                 </div>
@@ -605,10 +610,6 @@
                   <div id="syncPanel"></div>
                 </div>
 
-                <div class="panel full-width">
-                  <div class="card-label">Google Calendar</div>
-                  <div id="calendarPanel"></div>
-                </div>
               </div>
               <div class="version" id="versionLabel"></div>
             </div>

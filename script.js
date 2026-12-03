@@ -137,7 +137,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // ═══════════════════════════════════════════════════════════════════════════
   function setupNavbar() {
     const menu = document.getElementById("popupMenu");
-    const shell = menu.parentElement;
+    const shell = menu.closest(".app-shell");
     const menuToggle = document.getElementById("menuToggle");
     const choices = document.querySelectorAll("#navbarSeg [data-navbar-style]");
 
@@ -192,8 +192,10 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("brandBtn")?.addEventListener("click", openDash);
 
     const tabButtons = document.querySelectorAll(".tab-btn");
+    const stageBody = document.querySelector(".stage-body");
     tabButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (!btn.classList.contains("active")) stageBody.scrollTop = 0;
         tabButtons.forEach((button) => {
           const isCurrent = button === btn;
           button.classList.toggle("active", isCurrent);
@@ -280,13 +282,21 @@ document.addEventListener("DOMContentLoaded", () => {
   // SUMMARY (TODAY TAB)
   // ═══════════════════════════════════════════════════════════════════════════
   function setupCalendar() {
-    document
-      .getElementById("calendarInput")
-      ?.addEventListener("change", (e) => {
-        if (!e.target.value) return;
-        current = dayjs(e.target.value);
-        renderSummary(current.format("ddd MMM DD YYYY"));
-      });
+    const input = document.getElementById("calendarInput");
+    input.max = dayjs().format("YYYY-MM-DD");
+    input.value = current.format("YYYY-MM-DD");
+    input.addEventListener("change", () => {
+      const selected = dayjs(input.value);
+      if (!selected.isValid() || !input.validity.valid) {
+        input.value = current.format("YYYY-MM-DD");
+        return;
+      }
+      current = selected;
+      renderSummary(current.format("ddd MMM DD YYYY"));
+      if (!document.getElementById("tab-settings").classList.contains("hidden")) {
+        renderSettings();
+      }
+    });
   }
 
   function setupSiteControls() {
@@ -1137,7 +1147,11 @@ document.addEventListener("DOMContentLoaded", () => {
       ({ focusMode, pomoStats }) => {
         updatePomoDonePill(pomoStats);
 
-        if (focusMode?.active && focusMode.endTime > Date.now()) {
+        if (
+          focusMode?.active &&
+          !focusMode.calendarTriggered &&
+          focusMode.endTime > Date.now()
+        ) {
           const remSec = Math.ceil((focusMode.endTime - Date.now()) / 1000);
           pomoTotalSec = (focusMode.durationMin || 25) * 60;
           pomoMin = Math.floor(remSec / 60);
@@ -1468,7 +1482,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ul.innerHTML = list
       .map(
         (d) =>
-          `<li class="tag-item">${escapeHtml(d)}<button data-d="${escapeHtml(d)}">✕</button></li>`,
+          `<li class="tag-item"><span>${escapeHtml(d)}</span><button data-d="${escapeHtml(d)}" aria-label="Remove ${escapeHtml(d)}">✕</button></li>`,
       )
       .join("");
     ul.querySelectorAll("button").forEach((btn) =>
@@ -1634,7 +1648,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ul.innerHTML = list
       .map(
         (d) =>
-          `<li class="tag-item">${escapeHtml(d)}<button data-d="${escapeHtml(d)}">✕</button></li>`,
+          `<li class="tag-item"><span>${escapeHtml(d)}</span><button data-d="${escapeHtml(d)}" aria-label="Remove ${escapeHtml(d)}">✕</button></li>`,
       )
       .join("");
     ul.querySelectorAll("button").forEach((btn) =>
@@ -1669,7 +1683,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="site-label-row">
           <img src="${logoUrl(dom)}" style="width:16px;height:16px;border-radius:3px" alt=""/>
           <span class="site-label-domain" title="${safe}">${safe}${isAuto ? ' <small style="color:var(--text-muted)">(auto)</small>' : ""}</span>
-          <select class="label-select" data-domain="${safe}">
+          <select class="label-select" data-domain="${safe}" aria-label="Productivity label for ${safe}">
             <option value="productive"  ${eff === "productive" ? "selected" : ""}>Productive</option>
             <option value="neutral"     ${eff === "neutral" ? "selected" : ""}>Neutral</option>
             <option value="distracting" ${eff === "distracting" ? "selected" : ""}>Distracting</option>
@@ -1683,6 +1697,8 @@ document.addEventListener("DOMContentLoaded", () => {
         chrome.storage.local.get("siteLabels", ({ siteLabels }) => {
           const u = { ...(siteLabels || {}), [sel.dataset.domain]: sel.value };
           chrome.storage.local.set({ siteLabels: u }, () => {
+            if (chrome.runtime.lastError) return;
+            sel.closest(".site-label-row").querySelector("small")?.remove();
             renderSummary(current.format("ddd MMM DD YYYY"));
           });
         });

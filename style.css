@@ -12,7 +12,7 @@ html {
   font-size: 62.5%;
 }
 
-/* ─── Tokens ──────────────────────────────────────────────────────────────── */
+/* Tokens */
 :root {
   --bg-main: #f3f5f9;
   --bg-panel: #ffffff;
@@ -1993,14 +1993,31 @@ kbd {
     scale var(--motion-fast) var(--motion-ease);
 }
 
-:is(.tab-btn, .menu-brand, .menu-action, .menu-toggle, .period-btn, .pomo-preset,
-    .theme-seg-btn, .btn-primary, .btn-secondary, .btn-danger, .btn-add,
-    .sound-btn, .dash-icon-btn, .icon-btn, .live-pill, .cmd-trigger):enabled:active {
+:is(
+    .tab-btn,
+    .menu-brand,
+    .menu-action,
+    .menu-toggle,
+    .period-btn,
+    .pomo-preset,
+    .theme-seg-btn,
+    .btn-primary,
+    .btn-secondary,
+    .btn-danger,
+    .btn-add,
+    .sound-btn,
+    .dash-icon-btn,
+    .icon-btn,
+    .live-pill,
+    .cmd-trigger
+  ):enabled:active {
   scale: 0.96;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation: none !important;
     transition: none !important;
   }

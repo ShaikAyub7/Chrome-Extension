@@ -1,0 +1,29 @@
+{
+  "feedVersion": 1,
+  "messages": [
+    {
+      "id": "dev_welcome_5_2_0",
+      "category": "update",
+      "title": "Welcome to Tab Time Tracker v5.2.0",
+      "body": "Floating modern navbar, Updates & Notices center, 24h timeline, copy summary, and break reminders are now live.",
+      "details": [
+        "Floating Modern Navbar: frosted glass dock floats cleanly over content.",
+        "Updates & Notices: check here for new releases, developer announcements, and limit alerts.",
+        "24-Hour Timeline & Copy Summary: available right on the Today tab."
+      ],
+      "date": "2026-12-05"
+    },
+    {
+      "id": "dev_welcome_5_2_0",
+      "category": "notice",
+      "title": "hi this is shaik ayub",
+      "body": "Floating modern navbar, Updates & Notices center, 24h timeline, copy summary, and break reminders are now live.",
+      "details": [
+        "Floating Modern Navbar: frosted glass dock floats cleanly over content.",
+        "Updates & Notices: check here for new releases, developer announcements, and limit alerts.",
+        "24-Hour Timeline & Copy Summary: available right on the Today tab."
+      ],
+      "date": "2026-12-05"
+    }
+  ]
+}

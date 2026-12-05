@@ -46,6 +46,9 @@ document.addEventListener("DOMContentLoaded", () => {
     setupFocusHandlers();
     setupSettingsHandlers();
     setupExport();
+    setupNotifications();
+    setupDevBroadcast();
+    setupExtraFeatures();
     setupStorageSync();
 
     syncPomodoroFromStorage();
@@ -74,9 +77,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // APPEARANCE (Theme + Accent Presets)
-  // ═══════════════════════════════════════════════════════════════════════════
   function setupAppearance() {
     const swatches = document.getElementById("accentSwatches");
     if (swatches) {
@@ -132,9 +132,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // NAVBAR
-  // ═══════════════════════════════════════════════════════════════════════════
   function setupNavbar() {
     const menu = document.getElementById("popupMenu");
     const shell = menu.closest(".app-shell");
@@ -189,7 +186,9 @@ document.addEventListener("DOMContentLoaded", () => {
     document
       .getElementById("openDashboard")
       ?.addEventListener("click", openDash);
-    document.getElementById("brandBtn")?.addEventListener("click", openDash);
+    document.getElementById("brandBtn")?.addEventListener("click", () => {
+      document.querySelector('.tab-btn[data-tab="summary"]')?.click();
+    });
 
     const tabButtons = document.querySelectorAll(".tab-btn");
     const stageBody = document.querySelector(".stage-body");
@@ -217,9 +216,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // LIVE PILL & PAUSE TRACKING
-  // ═══════════════════════════════════════════════════════════════════════════
   function setupLiveControls() {
     const togglePause = () => {
       chrome.storage.local.get("trackingPaused", ({ trackingPaused }) => {
@@ -232,34 +228,19 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     };
 
-    document
-      .getElementById("pauseTrackingBtn")
-      ?.addEventListener("click", togglePause);
     document.getElementById("livePill")?.addEventListener("click", togglePause);
   }
 
   async function refreshLivePill() {
     const pill = document.getElementById("livePill");
     const txt = document.getElementById("livePillText");
-    const railBtn = document.getElementById("pauseTrackingBtn");
     if (!pill || !txt) return;
 
     const { trackingPaused } = await chrome.storage.local.get("trackingPaused");
     if (trackingPaused) {
       pill.className = "live-pill paused";
       txt.textContent = "Tracking paused";
-      if (railBtn) {
-        railBtn.classList.add("paused");
-        railBtn.innerHTML = '<i aria-hidden="true" class="lucide-icon lucide-play"></i>';
-        railBtn.title = "Resume tracking";
-      }
       return;
-    }
-
-    if (railBtn) {
-      railBtn.classList.remove("paused");
-      railBtn.innerHTML = '<i aria-hidden="true" class="lucide-icon lucide-pause"></i>';
-      railBtn.title = "Pause tracking";
     }
 
     try {
@@ -278,9 +259,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // SUMMARY (TODAY TAB)
-  // ═══════════════════════════════════════════════════════════════════════════
   function setupCalendar() {
     const input = document.getElementById("calendarInput");
     input.max = dayjs().format("YYYY-MM-DD");
@@ -397,7 +375,6 @@ document.addEventListener("DOMContentLoaded", () => {
         const totalDom = document.querySelector(".totalDomains");
         const allDomains = Object.keys(filtered);
 
-        // Quick stats & Hero mix
         let total = 0;
         let totalSessions = 0;
         let prodMs = 0,
@@ -415,6 +392,10 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         updateHeroMix(prodMs, neutMs, distMs, total);
+        renderDayTimeline(
+          data.hourlyUsage?.[dateKey],
+          current.isSame(dayjs(), "day"),
+        );
         updateQuickStats(total, totalSessions, data.hourlyUsage?.[dateKey]);
 
         if (!allDomains.length) {
@@ -568,7 +549,6 @@ document.addEventListener("DOMContentLoaded", () => {
           urlList.scrollTop = prevScroll;
         }
 
-        // Top 6 + Other for doughnut chart
         const sortedAll = Object.entries(filtered).sort(
           (a, b) => (b[1].runtime || 0) - (a[1].runtime || 0),
         );
@@ -812,7 +792,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } else if (t > limitMs) {
         break;
       } else if (i > 0) {
-        // Past day with 0 tracked breaks the streak; today (i===0) with 0 just hasn't started yet
+
         break;
       }
     }
@@ -839,9 +819,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // ANALYTICS (TRENDS TAB)
-  // ═══════════════════════════════════════════════════════════════════════════
   function setupAnalyticsControls() {
     document.querySelectorAll(".period-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -921,7 +898,6 @@ document.addEventListener("DOMContentLoaded", () => {
           }),
         );
 
-        // Hourly aggregation across period
         const hourlyBuckets = new Array(24).fill(0);
         const hu = data.hourlyUsage || {};
         keys.forEach((k) => {
@@ -1138,9 +1114,6 @@ document.addEventListener("DOMContentLoaded", () => {
       .join("");
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // FOCUS (PERSISTENT POMODORO + BLOCKLIST + SITE LIMITS + WORK SCHEDULE)
-  // ═══════════════════════════════════════════════════════════════════════════
   function syncPomodoroFromStorage() {
     chrome.storage.local.get(
       ["focusMode", "pomoStats"],
@@ -1538,9 +1511,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // SETTINGS
-  // ═══════════════════════════════════════════════════════════════════════════
   function setupSettingsHandlers() {
     const addIg = () => {
       const inp = document.getElementById("ignoreInput");
@@ -1706,9 +1676,6 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // EXPORT
-  // ═══════════════════════════════════════════════════════════════════════════
   function setupExport() {
     document.getElementById("exportCSV")?.addEventListener("click", () => {
       const keys = getLastNDayKeys(90).reverse();
@@ -1759,13 +1726,11 @@ document.addEventListener("DOMContentLoaded", () => {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // STORAGE REACTIVE SYNC (keeps popup updated when quickbar changes storage)
-  // ═══════════════════════════════════════════════════════════════════════════
   function setupStorageSync() {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== "local") return;
       if (changes.trackingPaused) refreshLivePill();
+      if (changes.inboxNotifications) renderNotifications();
       if (changes.pomoStats) updatePomoDonePill(changes.pomoStats.newValue);
       if (changes.theme || changes.accentColor) {
         chrome.storage.local.get(
@@ -1791,9 +1756,382 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // HELPERS
-  // ═══════════════════════════════════════════════════════════════════════════
+  function renderDayTimeline(hourlyDay, isToday) {
+    const el = document.getElementById("dayTimeline");
+    if (!el) return;
+    const hours = hourlyDay || {};
+    const nowHr = new Date().getHours();
+    const vals = Array.from({ length: 24 }, (_, h) => hours[h] || 0);
+    const maxVal = Math.max(...vals, 60000);
+
+    el.innerHTML = vals
+      .map((ms, h) => {
+        const ratio = ms / maxVal;
+        let cls = "day-timeline-seg";
+        if (ms > 0) {
+          cls +=
+            ratio >= 0.6
+              ? " active-high"
+              : ratio >= 0.25
+                ? " active-med"
+                : " active-low";
+        }
+        if (isToday && h === nowHr) cls += " is-now";
+        const mins = Math.round(ms / 60000);
+        return `<span class="${cls}" title="${formatHourLabel(h)}: ${mins}m"></span>`;
+      })
+      .join("");
+  }
+
+  function setupExtraFeatures() {
+    document
+      .getElementById("copySummaryBtn")
+      ?.addEventListener("click", copyDailySummary);
+
+    const breakSel = document.getElementById("breakReminderSelect");
+    if (breakSel) {
+      chrome.storage.local.get("breakReminderMin", ({ breakReminderMin }) => {
+        breakSel.value = String(breakReminderMin || 0);
+      });
+      breakSel.addEventListener("change", () => {
+        const val = parseInt(breakSel.value, 10) || 0;
+        chrome.storage.local.set({ breakReminderMin: val }, () => {
+          showQuickToast(
+            val > 0
+              ? `Break reminder set for every ${val}m`
+              : "Break reminder turned off",
+          );
+        });
+      });
+    }
+  }
+
+  function copyDailySummary() {
+    const key = current.format("ddd MMM DD YYYY");
+    chrome.storage.local.get([key, "ignoreList"], (data) => {
+      const tabData = data[key] || {};
+      const ignored = data.ignoreList || [];
+      const entries = Object.entries(tabData)
+        .filter(([d]) => !ignored.some((ig) => domainMatches(d, ig)))
+        .sort((a, b) => (b[1].runtime || 0) - (a[1].runtime || 0));
+
+      const total = entries.reduce((s, [, v]) => s + (v.runtime || 0), 0);
+      const top5 = entries
+        .slice(0, 5)
+        .map(([d, v], i) => `${i + 1}. ${d} — ${fmtMs(v.runtime || 0)}`)
+        .join("\n");
+
+      const text = `Tab Time Tracker (${dayLabel()})\nTotal: ${fmtMs(total)} across ${entries.length} sites\n${top5 || "No activity tracked."}`;
+      navigator.clipboard?.writeText(text).then(
+        () => showQuickToast("Daily summary copied ✓"),
+        () => showQuickToast("Could not copy to clipboard"),
+      );
+    });
+  }
+
+  function showQuickToast(msg) {
+    const t = document.getElementById("toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.remove("error");
+    t.classList.add("show");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+
+  let notifFilter = "all";
+  const expandedNotifs = new Set();
+
+  function setupNotifications() {
+    const overlay = document.getElementById("notifOverlay");
+    const openBtn = document.getElementById("notifBtn");
+    const closeBtn = document.getElementById("notifClose");
+    const markAllBtn = document.getElementById("notifMarkAll");
+    const filters = document.getElementById("notifFilters");
+    const list = document.getElementById("notifList");
+
+    const openDrawer = () => {
+      if (!overlay) return;
+      overlay.classList.remove("hidden");
+      overlay.inert = false;
+      renderNotifications();
+    };
+
+    const closeDrawer = () => {
+      if (!overlay) return;
+      overlay.classList.add("hidden");
+      overlay.inert = true;
+    };
+
+    openBtn?.addEventListener("click", openDrawer);
+    closeBtn?.addEventListener("click", closeDrawer);
+    overlay?.addEventListener("click", (e) => {
+      if (e.target === overlay) closeDrawer();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && overlay && !overlay.classList.contains("hidden")) {
+        closeDrawer();
+      }
+    });
+    window.addEventListener("ttt:open-notifications", openDrawer);
+
+    filters?.addEventListener("click", (e) => {
+      const btn = e.target.closest(".notif-filter-btn");
+      if (!btn) return;
+      notifFilter = btn.dataset.filter || "all";
+      filters.querySelectorAll(".notif-filter-btn").forEach((b) => {
+        b.classList.toggle("active", b === btn);
+      });
+      renderNotifications();
+    });
+
+    markAllBtn?.addEventListener("click", () => {
+      chrome.storage.local.get("inboxNotifications", ({ inboxNotifications = [] }) => {
+        const next = inboxNotifications.map((n) => ({ ...n, read: true }));
+        chrome.storage.local.set({ inboxNotifications: next }, renderNotifications);
+      });
+    });
+
+    list?.addEventListener("click", (e) => {
+      const card = e.target.closest(".notif-card");
+      if (!card) return;
+      const id = card.dataset.id;
+
+      if (e.target.closest(".notif-detail-toggle")) {
+        if (expandedNotifs.has(id)) expandedNotifs.delete(id);
+        else expandedNotifs.add(id);
+        markNotifRead(id);
+        return;
+      }
+
+      if (e.target.closest(".notif-dismiss-btn")) {
+        chrome.storage.local.get(
+          ["inboxNotifications", "dismissedNotifIds"],
+          ({ inboxNotifications = [], dismissedNotifIds = [] }) => {
+            const next = inboxNotifications.filter((n) => n.id !== id);
+            const dismissed = dismissedNotifIds.includes(id)
+              ? dismissedNotifIds
+              : [...dismissedNotifIds, id].slice(-50);
+            chrome.storage.local.set(
+              { inboxNotifications: next, dismissedNotifIds: dismissed },
+              renderNotifications,
+            );
+          },
+        );
+        return;
+      }
+
+      markNotifRead(id);
+    });
+
+    seedInitialNotifications().then(renderNotifications);
+  }
+
+  function markNotifRead(id) {
+    chrome.storage.local.get("inboxNotifications", ({ inboxNotifications = [] }) => {
+      let changed = false;
+      const next = inboxNotifications.map((n) => {
+        if (n.id === id && !n.read) {
+          changed = true;
+          return { ...n, read: true };
+        }
+        return n;
+      });
+      if (changed) {
+        chrome.storage.local.set({ inboxNotifications: next }, renderNotifications);
+      } else {
+        renderNotifications();
+      }
+    });
+  }
+
+  async function seedInitialNotifications() {
+    const { inboxNotifications } = await chrome.storage.local.get("inboxNotifications");
+    if (Array.isArray(inboxNotifications) && inboxNotifications.length > 0) return;
+
+    const ver = chrome.runtime.getManifest?.().version || "5.2.0";
+    const initial = [
+      {
+        id: `release_v${ver}`,
+        category: "update",
+        title: `What's New in v${ver}`,
+        body: "Floating modern navbar, cleaner controls, 24h timeline, break reminders, and this Updates & Notices center.",
+        details: [
+          "Floating Modern Navbar: frosted glass dock floats over content with zero duplicate buttons.",
+          "Updates & Notices Center: view release notes, system alerts, and notices in one place.",
+          "24-Hour Activity Timeline: visual hourly rhythm bar on Today.",
+          "Copy Daily Summary: one-click clipboard export in Top Sites.",
+          "Break Reminders: optional 30m / 45m / 60m eye-rest alerts in Focus.",
+        ],
+        ts: Date.now(),
+        read: false,
+      },
+      {
+        id: "notice_privacy_local",
+        category: "notice",
+        title: "Privacy & Local Storage Notice",
+        body: "All browsing activity stays 100% locally on your device unless you export or sync manually.",
+        details: [
+          "You can export CSV/JSON backups anytime from Settings → Your data.",
+          "Use Quick Command (/) for fast keyboard actions like /focus 25 or /updates.",
+        ],
+        ts: Date.now() - 3600000,
+        read: false,
+      },
+    ];
+    await chrome.storage.local.set({ inboxNotifications: initial });
+  }
+
+  function renderNotifications() {
+    const list = document.getElementById("notifList");
+    const badge = document.getElementById("notifBadge");
+    const unreadPill = document.getElementById("notifUnreadPill");
+
+    chrome.storage.local.get("inboxNotifications", ({ inboxNotifications = [] }) => {
+      const unreadCount = inboxNotifications.filter((n) => !n.read).length;
+
+      if (badge) {
+        badge.textContent = unreadCount > 9 ? "9+" : String(unreadCount);
+        badge.classList.toggle("hidden", unreadCount === 0);
+      }
+      if (unreadPill) {
+        unreadPill.textContent = `${unreadCount} new`;
+        unreadPill.classList.toggle("hidden", unreadCount === 0);
+      }
+
+      if (!list) return;
+      const items =
+        notifFilter === "all"
+          ? inboxNotifications
+          : inboxNotifications.filter((n) => n.category === notifFilter);
+
+      if (!items.length) {
+        list.innerHTML = `<div class="notif-empty">No ${notifFilter === "all" ? "" : notifFilter + " "}notifications yet.</div>`;
+        return;
+      }
+
+      const tagLabel = { update: "Update", notice: "Notice", alert: "Alert" };
+      list.innerHTML = items
+        .map((n) => {
+          const cat = n.category || "notice";
+          const isOpen = expandedNotifs.has(n.id);
+          const hasDetails = Array.isArray(n.details) && n.details.length > 0;
+          const timeStr = n.ts ? dayjs(n.ts).format("MMM D, HH:mm") : "";
+          return `
+            <article class="notif-card ${n.read ? "" : "unread"}" data-id="${escapeHtml(n.id)}">
+              <div class="notif-card-top">
+                <span class="notif-tag ${escapeHtml(cat)}">${tagLabel[cat] || "Notice"}</span>
+                <span class="notif-time">
+                  ${n.read ? "" : '<span class="notif-unread-dot" title="Unread"></span>'}
+                  ${escapeHtml(timeStr)}
+                </span>
+              </div>
+              <div class="notif-title">${escapeHtml(n.title || "")}</div>
+              <div class="notif-body">${escapeHtml(n.body || "")}</div>
+              ${
+                isOpen && hasDetails
+                  ? `<div class="notif-details"><ul>${n.details.map((d) => `<li>${escapeHtml(d)}</li>`).join("")}</ul></div>`
+                  : ""
+              }
+              <div class="notif-card-foot">
+                ${
+                  hasDetails
+                    ? `<button type="button" class="notif-detail-toggle">${isOpen ? "Hide details" : "View details"} <i aria-hidden="true" class="lucide-icon ${isOpen ? "lucide-chevron-up" : "lucide-chevron-down"}"></i></button>`
+                    : "<span></span>"
+                }
+                <button type="button" class="notif-dismiss-btn" title="Dismiss">Dismiss</button>
+              </div>
+            </article>
+          `;
+        })
+        .join("");
+    });
+  }
+
+  function setupDevBroadcast() {
+    const overlay = document.getElementById("devOverlay");
+    const closeBtn = document.getElementById("devClose");
+    const catEl = document.getElementById("devMsgCat");
+    const titleEl = document.getElementById("devMsgTitle");
+    const bodyEl = document.getElementById("devMsgBody");
+    const detailsEl = document.getElementById("devMsgDetails");
+    const feedEl = document.getElementById("devFeedUrlInput");
+
+    const openDev = () => {
+      if (!overlay) return;
+      chrome.storage.local.get("devFeedUrl", ({ devFeedUrl }) => {
+        if (feedEl) feedEl.value = devFeedUrl || "";
+      });
+      overlay.classList.remove("hidden");
+      overlay.inert = false;
+      titleEl?.focus();
+    };
+
+    const closeDev = () => {
+      if (!overlay) return;
+      overlay.classList.add("hidden");
+      overlay.inert = true;
+    };
+
+    window.addEventListener("ttt:open-dev-broadcast", openDev);
+    document.getElementById("versionLabel")?.addEventListener("click", (e) => {
+      if (e.shiftKey) openDev();
+    });
+    closeBtn?.addEventListener("click", closeDev);
+    overlay?.addEventListener("click", (e) => {
+      if (e.target === overlay) closeDev();
+    });
+
+    const buildPayload = () => {
+      const details = (detailsEl?.value || "")
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      return {
+        id: `dev_${Date.now()}`,
+        category: catEl?.value || "notice",
+        title: (titleEl?.value || "").trim(),
+        body: (bodyEl?.value || "").trim(),
+        details,
+        date: new Date().toISOString().slice(0, 10),
+      };
+    };
+
+    document.getElementById("devSendLocal")?.addEventListener("click", () => {
+      const msg = buildPayload();
+      if (!msg.title) return showQuickToast("Enter a message title");
+      chrome.runtime.sendMessage({ type: "SEND_DEV_NOTICE", notice: msg }, () => {
+        void chrome.runtime.lastError;
+        if (titleEl) titleEl.value = "";
+        if (bodyEl) bodyEl.value = "";
+        if (detailsEl) detailsEl.value = "";
+        closeDev();
+        renderNotifications();
+        showQuickToast("Message sent to inbox ✓");
+      });
+    });
+
+    document.getElementById("devCopyJson")?.addEventListener("click", () => {
+      const msg = buildPayload();
+      if (!msg.title) return showQuickToast("Enter a message title");
+      navigator.clipboard?.writeText(JSON.stringify(msg, null, 2)).then(
+        () => showQuickToast("Feed JSON copied ✓"),
+        () => showQuickToast("Could not copy JSON"),
+      );
+    });
+
+    document.getElementById("devSyncNow")?.addEventListener("click", () => {
+      const url = (feedEl?.value || "").trim();
+      chrome.storage.local.set({ devFeedUrl: url }, () => {
+        chrome.runtime.sendMessage({ type: "SYNC_DEV_FEED" }, (res) => {
+          void chrome.runtime.lastError;
+          renderNotifications();
+          showQuickToast(`Feed synced (${res?.added || 0} new)`);
+        });
+      });
+    });
+  }
+
   function getEffectiveLimit(defaultHours, rule) {
     if (!rule || !rule.start || !rule.end || !rule.limitHours)
       return defaultHours;

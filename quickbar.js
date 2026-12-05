@@ -31,7 +31,6 @@
     true,
   );
 
-  // toast
   let toastTimer;
   function toast(msg, isError = false) {
     const t = $("#toast");
@@ -51,7 +50,6 @@
     ci.dispatchEvent(new Event("change"));
   }
 
-  // Commands
   const TABS = {
     today: "summary",
     summary: "summary",
@@ -86,6 +84,7 @@
     ["daily 5", "daily limit = 5h"],
     ["accent emerald", "change accent color"],
     ["dark", "switch theme (light / dark / auto)"],
+    ["updates", "open updates & notices"],
     ["export csv", "download data"],
   ];
 
@@ -96,6 +95,33 @@
 
     if (TABS[verb])
       return { text: `Open <b>${verb}</b>`, run: () => goTab(TABS[verb]) };
+    if (
+      verb === "updates" ||
+      verb === "notifications" ||
+      verb === "notices" ||
+      verb === "inbox"
+    ) {
+      return {
+        text: "Open <b>Updates &amp; Notices</b>",
+        run: () => window.dispatchEvent(new CustomEvent("ttt:open-notifications")),
+      };
+    }
+    if (verb === "dev" || verb === "broadcast") {
+      return {
+        text: "Open <b>Developer Broadcast</b>",
+        run: () => window.dispatchEvent(new CustomEvent("ttt:open-dev-broadcast")),
+      };
+    }
+    if (verb === "navbar") {
+      const style = (rest[0] || "").toLowerCase();
+      if (style === "modern" || style === "classic") {
+        return {
+          text: `Switch navbar to <b>${style}</b>`,
+          run: () => set({ navbarStyle: style }).then(() => toast(`Navbar: ${style}`)),
+        };
+      }
+      return { error: "navbar modern · classic" };
+    }
     if (verb === "dashboard" || verb === "dash") {
       return {
         text: "Open <b>Full Dashboard</b>",
@@ -233,7 +259,6 @@
     return { error: "Unknown command — try one of the examples below" };
   }
 
-  // actions
   function goTab(tab) {
     $(`.tab-btn[data-tab="${tab}"]`)?.click();
   }
@@ -280,7 +305,6 @@
       $("#pomoStart")?.click();
   }
 
-  // palette ui
   const overlay = $("#cmdOverlay");
   const input = $("#cmdInput");
   const preview = $("#cmdPreview");
@@ -382,7 +406,6 @@
     await parsed.run();
   }
 
-  //Wiring
   document.addEventListener("DOMContentLoaded", () => {
     $("#cmdTrigger")?.addEventListener("click", open);
     overlay?.addEventListener("mousedown", (e) => {
@@ -432,7 +455,6 @@
     setupRowActions();
   });
 
-  //Date nav
   function setupDateNav() {
     const label = $("#dateLabel");
     const prev = $("#prevDay");
@@ -466,7 +488,6 @@
     next?.addEventListener("click", () => step(1));
   }
 
-  // Inline site-row actions
   function setupRowActions() {
     const listEl = $("#tabUrls");
     if (!listEl) return;

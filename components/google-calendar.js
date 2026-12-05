@@ -1,18 +1,9 @@
-// ═══════════════════════════════════════════════════════════════════════════
-// GOOGLE CALENDAR — Works on both Chrome AND Edge
-// Uses launchWebAuthFlow (PKCE) instead of getAuthToken (Chrome-only)
-// ═══════════════════════════════════════════════════════════════════════════
-
 export const GoogleCalendar = (() => {
   const CALENDAR_API = "https://www.googleapis.com/calendar/v3";
   const SCOPE        = "https://www.googleapis.com/auth/calendar.readonly";
-  // ── Replace with your actual Google Cloud OAuth2 Web client_id ──────────
-  // In manifest.json set the same client_id under "oauth2"
-  // Create credentials at https://console.cloud.google.com →
-  //   APIs & Services → Credentials → OAuth 2.0 Client IDs → Chrome App
+
   const CLIENT_ID    = "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
 
-  // ── PKCE helpers ─────────────────────────────────────────────────────────
   function b64url(buf) {
     return btoa(String.fromCharCode(...new Uint8Array(buf)))
       .replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
@@ -27,7 +18,6 @@ export const GoogleCalendar = (() => {
     return b64url(hash);
   }
 
-  // ── Token storage ─────────────────────────────────────────────────────────
   function saveTokens(tokens) {
     const expiry = Date.now() + (tokens.expires_in - 60) * 1000;
     chrome.storage.local.set({ calTokens: { ...tokens, expiry } });
@@ -41,7 +31,6 @@ export const GoogleCalendar = (() => {
     chrome.storage.local.remove("calTokens");
   }
 
-  // ── Refresh access token via refresh_token ───────────────────────────────
   async function refreshAccessToken(refreshToken) {
     const res = await fetch("https://oauth2.googleapis.com/token", {
       method : "POST",
@@ -57,7 +46,6 @@ export const GoogleCalendar = (() => {
     return data.access_token;
   }
 
-  // ── Get a valid access token (refresh if expired) ─────────────────────────
   async function getValidToken() {
     const tokens = await loadTokens();
     if (!tokens) return null;
@@ -74,7 +62,6 @@ export const GoogleCalendar = (() => {
     return null;
   }
 
-  // ── Interactive OAuth2 via launchWebAuthFlow (Chrome + Edge) ─────────────
   async function signIn() {
     const verifier   = await generateVerifier();
     const challenge  = await generateChallenge(verifier);
@@ -102,7 +89,6 @@ export const GoogleCalendar = (() => {
             const code   = url.searchParams.get("code");
             if (!code) throw new Error("No auth code in response");
 
-            // Exchange code → tokens
             const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
               method : "POST",
               headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -118,7 +104,6 @@ export const GoogleCalendar = (() => {
             const tokens = await tokenRes.json();
             saveTokens(tokens);
 
-            // Fetch user email to display
             const meRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
               headers: { Authorization: `Bearer ${tokens.access_token}` }
             });
@@ -131,7 +116,6 @@ export const GoogleCalendar = (() => {
     });
   }
 
-  // ── Sign out ──────────────────────────────────────────────────────────────
   async function signOut() {
     const tokens = await loadTokens();
     if (tokens?.access_token) {
@@ -142,7 +126,6 @@ export const GoogleCalendar = (() => {
     chrome.storage.local.remove(["calendarConnected", "calUserEmail", "calendarBlockEnabled"]);
   }
 
-  // ── Fetch today's events ───────────────────────────────────────────────────
   async function fetchTodayEvents(token) {
     const start = new Date(); start.setHours(0, 0, 0, 0);
     const end   = new Date(); end.setHours(23, 59, 59, 999);
@@ -165,7 +148,6 @@ export const GoogleCalendar = (() => {
     return now >= start && now <= end;
   }
 
-  // ── Auto-block during active events ───────────────────────────────────────
   async function checkAndBlock() {
     const { calendarBlockEnabled } = await new Promise(r =>
       chrome.storage.local.get("calendarBlockEnabled", r)
@@ -199,7 +181,6 @@ export const GoogleCalendar = (() => {
     } catch (_) {}
   }
 
-  // ── UI Panel ───────────────────────────────────────────────────────────────
   function renderCalendarPanel(container) {
     chrome.storage.local.get(
       ["calendarBlockEnabled", "calendarConnected", "calUserEmail"],
@@ -245,7 +226,6 @@ export const GoogleCalendar = (() => {
             <div id="calEventsList" style="margin-top:10px"></div>
           </div>`;
 
-        // Helpers
         const showMsg = (msg, type = "success") => {
           const el = container.querySelector("#calStatusMsg");
           el.className = `sync-status ${type}`;
@@ -253,13 +233,11 @@ export const GoogleCalendar = (() => {
           setTimeout(() => { el.textContent = ""; el.className = ""; }, 4000);
         };
 
-        // Toggle
         container.querySelector("#calAutoBlockToggle")?.addEventListener("change", (e) => {
           chrome.storage.local.set({ calendarBlockEnabled: e.target.checked });
           if (e.target.checked) checkAndBlock();
         });
 
-        // Connect
         container.querySelector("#calConnectBtn")?.addEventListener("click", async () => {
           const btn = container.querySelector("#calConnectBtn");
           const orig = btn.innerHTML;
@@ -277,13 +255,11 @@ export const GoogleCalendar = (() => {
           }
         });
 
-        // Disconnect
         container.querySelector("#calDisconnectBtn")?.addEventListener("click", async () => {
           await signOut();
           renderCalendarPanel(container);
         });
 
-        // Load events if already connected
         if (calendarConnected) {
           getValidToken().then((token) => {
             if (token) loadTodayEvents(container, token);

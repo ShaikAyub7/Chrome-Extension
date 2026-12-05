@@ -1,7 +1,3 @@
-// ═══════════════════════════════════════════════════════════════════════════
-// SYNC — Cloud Sync (browser profile) + Import/Export Presets & Full Backups
-// ═══════════════════════════════════════════════════════════════════════════
-
 export const Sync = (() => {
   const SYNC_KEYS = [
     "dailyLimitHours", "blockSites", "siteLimits",
@@ -12,7 +8,6 @@ export const Sync = (() => {
 
   const PRESET_KEYS = [...SYNC_KEYS, "widgetConfig"];
 
-  // ── Cloud Sync via chrome.storage.sync ──────────────────────────────────
   function syncToCloud() {
     return new Promise((resolve, reject) => {
       chrome.storage.local.get(SYNC_KEYS, (localData) => {
@@ -37,7 +32,6 @@ export const Sync = (() => {
     });
   }
 
-  // ── Preset Export / Import ──────────────────────────────────────────────
   async function exportPreset() {
     return new Promise((resolve) => {
       chrome.storage.local.get(PRESET_KEYS, (data) => {
@@ -64,7 +58,7 @@ export const Sync = (() => {
     return new Promise((resolve) => {
       chrome.storage.local.get(null, (allData) => {
         const safe = { ...allData };
-        delete safe.calTokens; // never export OAuth tokens
+        delete safe.calTokens;
         const backup = {
           version: "2.0",
           type: "full-backup",
@@ -115,7 +109,6 @@ export const Sync = (() => {
     });
   }
 
-  // ── UI Panel ─────────────────────────────────────────────────────────────
   function renderSyncPanel(container) {
     container.innerHTML = `
       <div class="sync-panel">

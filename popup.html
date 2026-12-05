@@ -17,8 +17,8 @@
             <button
               id="brandBtn"
               class="menu-brand"
-              title="Tab Time Tracker — Open Dashboard"
-              aria-label="Open Tab Time Tracker dashboard"
+              title="Tab Time Tracker — Go to Today"
+              aria-label="Tab Time Tracker — Go to Today"
             >
               <img src="./images/image.png" alt="Tab Time Tracker" />
             </button>
@@ -43,13 +43,6 @@
             </nav>
 
             <div class="menu-actions">
-              <button
-                id="pauseTrackingBtn"
-                class="menu-action menu-pause"
-                title="Pause tracking"
-              >
-                <i aria-hidden="true" class="lucide-icon lucide-pause"></i>
-              </button>
               <button
                 id="openDashboard"
                 class="menu-action"
@@ -100,16 +93,27 @@
               <span id="livePillText">Ready</span>
             </button>
 
-            <button
-              id="cmdTrigger"
-              class="cmd-trigger"
-              title="Quick command (/)"
-              aria-label="Quick command"
-            >
-              <i aria-hidden="true" class="lucide-icon lucide-terminal"></i>
-              <span>Quick command…</span>
-              <kbd>/</kbd>
-            </button>
+            <div class="topbar-right">
+              <button
+                id="cmdTrigger"
+                class="cmd-trigger"
+                title="Quick command (/)"
+                aria-label="Quick command"
+              >
+                <i aria-hidden="true" class="lucide-icon lucide-terminal"></i>
+                <span>Quick command…</span>
+                <kbd>/</kbd>
+              </button>
+              <button
+                id="notifBtn"
+                class="notif-trigger"
+                title="Updates, details &amp; notices"
+                aria-label="Notifications and updates"
+              >
+                <i aria-hidden="true" class="lucide-icon lucide-bell"></i>
+                <span class="notif-badge hidden" id="notifBadge">0</span>
+              </button>
+            </div>
           </header>
 
           <div class="stage-body" tabindex="0" role="region" aria-label="Popup content">
@@ -146,6 +150,12 @@
                       id="mixDist"
                       style="width: 0%"
                     ></div>
+                  </div>
+                  <div class="day-timeline-wrap" id="dayTimelineWrap" title="24-hour activity rhythm">
+                    <div class="day-timeline" id="dayTimeline"></div>
+                    <div class="day-timeline-axis">
+                      <span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>12a</span>
+                    </div>
                   </div>
                 </div>
 
@@ -190,6 +200,14 @@
                         <option value="name">Name</option>
                         <option value="custom">Custom</option>
                       </select>
+                      <button
+                        id="copySummaryBtn"
+                        class="icon-btn"
+                        title="Copy daily summary"
+                        aria-label="Copy daily summary"
+                      >
+                        <i aria-hidden="true" class="lucide-icon lucide-clipboard"></i>
+                      </button>
                       <button
                         id="siteSearchToggle"
                         class="icon-btn"
@@ -255,7 +273,6 @@
               </div>
             </div>
 
-            <!-- ── TRENDS ── -->
             <div id="tab-analytics" class="tab-panel hidden">
               <div class="trends-top">
                 <div class="period-row">
@@ -323,7 +340,6 @@
               </div>
             </div>
 
-            <!-- ── FOCUS ── -->
             <div id="tab-focus" class="tab-panel hidden">
               <div class="focus-grid">
                 <div class="panel pomo-panel">
@@ -474,11 +490,24 @@
                       <span class="slider"></span>
                     </label>
                   </div>
+
+                  <div class="card-label gap-top">Break reminder</div>
+                  <p class="card-hint">
+                    Gentle eye-rest &amp; posture notice during active browsing
+                  </p>
+                  <div class="schedule-row">
+                    <label for="breakReminderSelect">Remind every</label>
+                    <select id="breakReminderSelect" class="label-select">
+                      <option value="0">Off</option>
+                      <option value="30">30 min</option>
+                      <option value="45">45 min</option>
+                      <option value="60">60 min</option>
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- settings -->
             <div id="tab-settings" class="tab-panel hidden">
               <div class="settings-grid">
                 <div class="panel">
@@ -618,7 +647,6 @@
       </div>
     </div>
 
-    <!-- command layout -->
     <div class="cmd-overlay hidden" id="cmdOverlay" inert>
       <div class="cmd-box" role="dialog" aria-label="Quick command">
         <div class="cmd-input-row">
@@ -634,6 +662,72 @@
         </div>
         <div class="cmd-preview" id="cmdPreview"></div>
         <div class="cmd-list" id="cmdList"></div>
+      </div>
+    </div>
+
+    <div class="notif-overlay hidden" id="notifOverlay" inert>
+      <div class="notif-drawer" role="dialog" aria-label="Updates and notifications">
+        <div class="notif-head">
+          <div class="notif-head-title">
+            <i aria-hidden="true" class="lucide-icon lucide-bell-ring"></i>
+            <span>Updates &amp; Notices</span>
+            <span class="notif-unread-pill hidden" id="notifUnreadPill">0 new</span>
+          </div>
+          <div class="notif-head-actions">
+            <button type="button" class="notif-text-btn" id="notifMarkAll" title="Mark all as read">
+              Mark all read
+            </button>
+            <button type="button" class="icon-btn" id="notifClose" title="Close" aria-label="Close notifications">
+              <i aria-hidden="true" class="lucide-icon lucide-x"></i>
+            </button>
+          </div>
+        </div>
+        <div class="notif-filters" id="notifFilters" role="tablist" aria-label="Filter notifications">
+          <button type="button" class="notif-filter-btn active" data-filter="all">All</button>
+          <button type="button" class="notif-filter-btn" data-filter="update">Updates</button>
+          <button type="button" class="notif-filter-btn" data-filter="notice">Notices</button>
+          <button type="button" class="notif-filter-btn" data-filter="alert">Alerts</button>
+        </div>
+        <div class="notif-list" id="notifList"></div>
+      </div>
+    </div>
+
+    <div class="dev-overlay hidden" id="devOverlay" inert>
+      <div class="dev-modal" role="dialog" aria-label="Developer Broadcast">
+        <div class="notif-head">
+          <div class="notif-head-title">
+            <i aria-hidden="true" class="lucide-icon lucide-send"></i>
+            <span>Developer Broadcast</span>
+          </div>
+          <button type="button" class="icon-btn" id="devClose" title="Close" aria-label="Close developer broadcast">
+            <i aria-hidden="true" class="lucide-icon lucide-x"></i>
+          </button>
+        </div>
+        <div class="dev-form">
+          <div class="schedule-row">
+            <label for="devMsgCat">Category</label>
+            <select id="devMsgCat" class="label-select">
+              <option value="update">Update</option>
+              <option value="notice">Notice</option>
+              <option value="alert">Alert</option>
+            </select>
+          </div>
+          <input type="text" id="devMsgTitle" class="text-input" placeholder="Message title (e.g. v5.2.1 Hotfix)" />
+          <textarea id="devMsgBody" class="text-input dev-textarea" rows="2" placeholder="Short summary shown in notification card"></textarea>
+          <textarea id="devMsgDetails" class="text-input dev-textarea" rows="3" placeholder="Optional details (one bullet per line)"></textarea>
+          <input type="url" id="devFeedUrlInput" class="text-input" placeholder="Optional remote notices.json URL (CORS enabled)" />
+          <div class="dev-actions">
+            <button type="button" class="btn-primary" id="devSendLocal">
+              <i aria-hidden="true" class="lucide-icon lucide-send"></i> Send to Inbox
+            </button>
+            <button type="button" class="btn-secondary" id="devCopyJson">
+              <i aria-hidden="true" class="lucide-icon lucide-clipboard"></i> Copy Feed JSON
+            </button>
+            <button type="button" class="btn-secondary" id="devSyncNow">
+              <i aria-hidden="true" class="lucide-icon lucide-refresh-cw"></i> Sync Feed
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 

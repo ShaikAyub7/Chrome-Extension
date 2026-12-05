@@ -1,7 +1,3 @@
-// ═══════════════════════════════════════════════════════════════════════════
-// dashboard.js — Full-page Command Center (v5.0)
-// ═══════════════════════════════════════════════════════════════════════════
-
 import {
   applyAppearance,
   computeMilestones,
@@ -28,7 +24,6 @@ let weekChart = null;
 let hourlyChart = null;
 let chartDays = 7;
 
-// ─── Favicon letter-tile fallback ────────────────────────────────────────────
 function letterTile(d) {
   const letter = (d.replace(/^www\./, "")[0] || "?").toUpperCase();
   let h = 0;
@@ -48,7 +43,6 @@ document.addEventListener(
   true,
 );
 
-// ─── Web Audio Ambient Soundscape (100% offline, zero external files) ────────
 let audioCtx = null;
 let soundNode = null;
 let gainNode = null;
@@ -90,7 +84,7 @@ function setSound(mode) {
     }
     if (statusEl) statusEl.textContent = "Playing warm brown noise";
   } else {
-    // Filtered rain-like pink/soft noise
+
     let b0 = 0,
       b1 = 0,
       b2 = 0,
@@ -140,7 +134,6 @@ document.querySelectorAll(".sound-btn").forEach((btn) => {
   });
 });
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
 function fmtMsShort(ms) {
   const m = Math.floor(ms / 60000) % 60;
   const h = Math.floor(ms / 3600000);
@@ -176,7 +169,6 @@ function computeStreak(days, data, ignored, limitMs) {
   return streak;
 }
 
-// ─── Wiring ──────────────────────────────────────────────────────────────────
 document.getElementById("dashThemeBtn")?.addEventListener("click", () => {
   chrome.storage.local.get(
     ["theme", "accentColor"],

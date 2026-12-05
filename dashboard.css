@@ -1,5 +1,3 @@
-/* ═══════════════════════════ DASHBOARD PAGE (v5.0) ═══════════════════════════ */
-
 html:has(.dashboard-body) {
   width: 100%;
   height: auto;
@@ -201,7 +199,6 @@ html:has(.dashboard-body) {
   margin-bottom: 12px;
 }
 
-/* ── KPI Row ──────────────────────────────────────────────────────────────── */
 .dash-kpi-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -254,7 +251,6 @@ html:has(.dashboard-body) {
   color: #fff;
 }
 
-/* ── Grid & Site List ─────────────────────────────────────────────────────── */
 .dash-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

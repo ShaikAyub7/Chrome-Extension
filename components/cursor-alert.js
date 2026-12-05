@@ -1,8 +1,3 @@
-// ─── Cursor Time Alert ──────────────────────────────────────────────────────
-// Turns the mouse cursor into a slowly-glowing, then blinking, red warning
-// as you approach a site's time limit (or your overall daily limit).
-// Optimized: requestAnimationFrame only runs while the alert is visible.
-
 (function () {
   "use strict";
 
@@ -197,7 +192,6 @@
   poll();
   setInterval(poll, POLL_MS);
 
-  // Keep MV3 tracking accurate on long-lived visible tabs
   setInterval(() => {
     if (document.visibilityState !== "visible") return;
     try {

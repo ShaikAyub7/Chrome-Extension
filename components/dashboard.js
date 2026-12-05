@@ -1,7 +1,3 @@
-// ═══════════════════════════════════════════════════════════════════════════
-// DASHBOARD — Drag-and-Drop (handle-only, no glitch) + Widget Toggles
-// ═══════════════════════════════════════════════════════════════════════════
-
 export const Dashboard = (() => {
   const WIDGET_DEFS = [
     {
@@ -24,7 +20,6 @@ export const Dashboard = (() => {
 
   let siteOrder = [];
 
-  // ── Storage ────────────────────────────────────────────────────────────────
   function loadWidgetConfig() {
     return new Promise((resolve) =>
       chrome.storage.local.get(["widgetConfig", "siteOrder"], (data) => {
@@ -53,7 +48,6 @@ export const Dashboard = (() => {
     chrome.storage.local.set({ siteOrder: order });
   }
 
-  // ── Widget visibility ─────────────────────────────────────────────────────
   function applyWidgetVisibility(config) {
     config.forEach((w) => {
       const el = document.querySelector(w.selector);
@@ -92,7 +86,6 @@ export const Dashboard = (() => {
     applyWidgetVisibility(config);
   }
 
-  // ── Stamp domains ─────────────────────────────────────────────────────────
   function stampDomains(container) {
     let stamped = false;
     container
@@ -126,7 +119,6 @@ export const Dashboard = (() => {
     return stamped;
   }
 
-  // ── Drag-and-drop (handle-only) ───────────────────────────────────────────
   let _dragSrc = null;
   let _lastAfter = undefined;
   let _rafPending = false;
@@ -230,7 +222,6 @@ export const Dashboard = (() => {
     return closest;
   }
 
-  // ── Apply persisted order ─────────────────────────────────────────────────
   function applySiteOrder(container) {
     if (!siteOrder.length) return;
     const sortSelect = document.getElementById("siteSortSelect");
@@ -250,7 +241,6 @@ export const Dashboard = (() => {
     container.appendChild(fragment);
   }
 
-  // ── Mini clock ────────────────────────────────────────────────────────────
   function initMiniClock() {
     if (document.getElementById("mini-clock-widget")) return;
     const el = Object.assign(document.createElement("div"), {

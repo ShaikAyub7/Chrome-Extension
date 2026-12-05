@@ -3,6 +3,10 @@ import { normalizeDomain, domainMatches } from "./components/smart-labels.js";
 const HEARTBEAT_ALARM = "trackingHeartbeat";
 const MIDNIGHT_ALARM = "midnight";
 const POMO_ALARM = "pomoEnd";
+const BREAK_ALARM = "breakReminder";
+const FEED_ALARM = "devFeedSync";
+const DEV_FEED_URL =
+  "https://github.com/ShaikAyub7/Chrome-Extension.git/main/notices.json";
 const MAX_GAP_MS = 10 * 60 * 1000;
 
 let memState = {
@@ -70,7 +74,6 @@ async function isBrowserFocused() {
   }
 }
 
-// ─── Session state persistence (survives MV3 service worker sleep) ───────────
 async function ensureState() {
   if (memState.initialized) return memState;
   try {
@@ -101,7 +104,6 @@ async function saveState() {
   } catch {}
 }
 
-// ─── Effective limit (considers work-hours schedule) ──────────────────────────
 function getEffectiveLimit(defaultHours, rule) {
   if (!rule || !rule.start || !rule.end || !rule.limitHours)
     return defaultHours;
@@ -119,7 +121,6 @@ function getEffectiveLimit(defaultHours, rule) {
   return nowMin >= startMin || nowMin < endMin ? rule.limitHours : defaultHours;
 }
 
-// ─── Core tracking flush (must run inside withLock) ──────────────────────────
 async function flushRuntimeUnsafe(now = Date.now(), checkFocus = true) {
   await ensureState();
   if (!memState.activeDomain || !memState.lastTimestamp) {
@@ -181,7 +182,6 @@ async function flushRuntimeUnsafe(now = Date.now(), checkFocus = true) {
     tabData[domain] = { runtime: elapsed, sessions: 1 };
   }
 
-  // Update hourly usage (prune > 35 days old)
   const hourlyUsage = data.hourlyUsage || {};
   if (!hourlyUsage[today]) hourlyUsage[today] = {};
   hourlyUsage[today][hourKey] = (hourlyUsage[today][hourKey] || 0) + elapsed;
@@ -248,7 +248,35 @@ function getSiteRuntime(domain, tabData) {
   return total;
 }
 
-// ─── Notifications ───────────────────────────────────────────────────────────
+async function pushInboxNotice({
+  id,
+  category = "notice",
+  title,
+  body,
+  details = [],
+}) {
+  try {
+    const { inboxNotifications = [] } =
+      await chrome.storage.local.get("inboxNotifications");
+    const entryId =
+      id || `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const filtered = inboxNotifications.filter((n) => n.id !== entryId);
+    const next = [
+      {
+        id: entryId,
+        category,
+        title,
+        body,
+        details,
+        ts: Date.now(),
+        read: false,
+      },
+      ...filtered,
+    ].slice(0, 30);
+    await chrome.storage.local.set({ inboxNotifications: next });
+  } catch {}
+}
+
 function checkDailyLimit(totalMs, limitHours, today) {
   const limitMs = limitHours * 3600000;
   if (memState.notifiedToday === today || totalMs < limitMs) return;
@@ -260,6 +288,16 @@ function checkDailyLimit(totalMs, limitHours, today) {
     title: "Daily Browsing Limit Reached",
     message: `You've reached your ${limitHours}h daily browsing limit. Time for a break!`,
     priority: 2,
+  });
+  pushInboxNotice({
+    id: `dailyLimit_${today}`,
+    category: "alert",
+    title: "Daily Browsing Limit Reached",
+    body: `You hit your ${limitHours}h daily limit for ${today}.`,
+    details: [
+      "Consider taking a short break or starting a Focus session.",
+      "You can adjust your daily limit anytime in Settings.",
+    ],
   });
 }
 
@@ -282,11 +320,20 @@ function checkPerSiteLimit(domain, tabData, limits, today) {
       message: `You've hit your ${capMin}-minute daily cap for ${norm}.`,
       priority: 1,
     });
+    pushInboxNotice({
+      id: `siteLimit_${notKey}`,
+      category: "alert",
+      title: `Site limit reached: ${norm}`,
+      body: `You've spent ${capMin} minutes on ${norm} today.`,
+      details: [
+        `Daily cap: ${capMin}m`,
+        "Enable Strict limit blocking in Focus to auto-shield this site.",
+      ],
+    });
   }
   return true;
 }
 
-// ─── Toolbar Badge ───────────────────────────────────────────────────────────
 async function updateBadge(
   cachedData = null,
   precomputedTotal = null,
@@ -314,7 +361,10 @@ async function updateBadge(
 
     const fm = data.focusMode;
     if (
-      fm?.active && !fm.calendarTriggered && fm.endTime && fm.endTime > Date.now()
+      fm?.active &&
+      !fm.calendarTriggered &&
+      fm.endTime &&
+      fm.endTime > Date.now()
     ) {
       const remMin = Math.max(1, Math.ceil((fm.endTime - Date.now()) / 60000));
       await chrome.action.setBadgeText({ text: `${remMin}m` });
@@ -363,7 +413,6 @@ async function updateBadge(
   } catch {}
 }
 
-// ─── Blocking (Focus Mode + Strict Per-Site Limits) ──────────────────────────
 function redirectToBlocked(tabId, params) {
   if (!tabId) return;
   const qs = new URLSearchParams({
@@ -435,7 +484,6 @@ async function checkBlockingForTab(tabId, url) {
   return false;
 }
 
-// ─── Session counting & active tab switching ─────────────────────────────────
 async function incrementSessionUnsafe(domain) {
   const today = todayKey();
   const data = await chrome.storage.local.get([
@@ -532,7 +580,6 @@ function syncActiveTab() {
   });
 }
 
-// ─── Pomodoro completion in background ───────────────────────────────────────
 async function handleFocusComplete() {
   const { focusMode, pomoStats } = await chrome.storage.local.get([
     "focusMode",
@@ -570,11 +617,19 @@ async function handleFocusComplete() {
     message: `Great work! You completed a ${mins}-minute focus session.`,
     priority: 2,
   });
+  pushInboxNotice({
+    category: "notice",
+    title: `Focus Session Complete (${mins}m)`,
+    body: `You've completed ${updatedStats.completedToday} focus session${updatedStats.completedToday === 1 ? "" : "s"} today.`,
+    details: [
+      `Total focus minutes today: ${updatedStats.focusMinutesToday}m`,
+      `All-time sessions completed: ${updatedStats.totalCompleted}`,
+    ],
+  });
 
   await updateBadge();
 }
 
-// ─── Chrome Event Listeners ──────────────────────────────────────────────────
 chrome.tabs.onActivated.addListener((info) => {
   withLock(async () => {
     try {
@@ -665,6 +720,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }).then(() => sendResponse({ ok: true }));
     return true;
   }
+
+  if (msg?.type === "SYNC_DEV_FEED") {
+    syncDeveloperMessages().then((added) => sendResponse({ ok: true, added }));
+    return true;
+  }
+
+  if (msg?.type === "SEND_DEV_NOTICE" && msg.notice) {
+    pushInboxNotice(msg.notice).then(() => sendResponse({ ok: true }));
+    return true;
+  }
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -690,9 +755,19 @@ chrome.storage.onChanged.addListener((changes, area) => {
   ) {
     updateBadge();
   }
+  if (changes.breakReminderMin) {
+    syncBreakAlarm(changes.breakReminderMin.newValue);
+  }
 });
 
-// ─── Alarms (never reset existing alarms on SW wakeup) ───────────────────────
+async function syncBreakAlarm(minutes) {
+  const min = parseInt(minutes, 10) || 0;
+  await chrome.alarms.clear(BREAK_ALARM);
+  if (min > 0) {
+    chrome.alarms.create(BREAK_ALARM, { periodInMinutes: min });
+  }
+}
+
 async function ensureAlarms() {
   try {
     const hb = await chrome.alarms.get(HEARTBEAT_ALARM);
@@ -710,7 +785,19 @@ async function ensureAlarms() {
         periodInMinutes: 1440,
       });
     }
-    // Clean up the recurring alarm left by older versions.
+    const { breakReminderMin } =
+      await chrome.storage.local.get("breakReminderMin");
+    if (breakReminderMin > 0) {
+      const brk = await chrome.alarms.get(BREAK_ALARM);
+      if (!brk)
+        chrome.alarms.create(BREAK_ALARM, {
+          periodInMinutes: Number(breakReminderMin),
+        });
+    }
+    const feed = await chrome.alarms.get(FEED_ALARM);
+    if (!feed) {
+      chrome.alarms.create(FEED_ALARM, { periodInMinutes: 360 });
+    }
     await chrome.alarms.clear("calendarCheck");
   } catch {}
 }
@@ -742,22 +829,120 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 
   if (alarm.name === POMO_ALARM) {
     handleFocusComplete();
+    return;
+  }
+
+  if (alarm.name === BREAK_ALARM) {
+    withLock(async () => {
+      const { trackingPaused, breakReminderMin } =
+        await chrome.storage.local.get(["trackingPaused", "breakReminderMin"]);
+      if (trackingPaused || !breakReminderMin) return;
+      const focused = await isBrowserFocused();
+      if (!focused) return;
+      chrome.notifications.create("breakReminder_" + Date.now(), {
+        type: "basic",
+        iconUrl: "images/image.png",
+        title: "Time for a quick break",
+        message: "Rest your eyes for 20 seconds and stretch your shoulders.",
+        priority: 1,
+      });
+      pushInboxNotice({
+        category: "notice",
+        title: "Break Reminder",
+        body: `You've been browsing for ${breakReminderMin}m — take a quick 20-second eye rest.`,
+        details: [
+          "Follow the 20-20-20 rule: look at something 20 feet away for 20 seconds.",
+          "Adjust or disable Break Reminders in the Focus tab.",
+        ],
+      });
+    });
+    return;
+  }
+
+  if (alarm.name === FEED_ALARM) {
+    syncDeveloperMessages();
   }
 });
 
-chrome.runtime.onInstalled.addListener(() => {
+async function syncDeveloperMessages() {
+  try {
+    const {
+      devFeedUrl,
+      inboxNotifications = [],
+      dismissedNotifIds = [],
+    } = await chrome.storage.local.get([
+      "devFeedUrl",
+      "inboxNotifications",
+      "dismissedNotifIds",
+    ]);
+    const url =
+      (devFeedUrl || DEV_FEED_URL || "").trim() ||
+      chrome.runtime.getURL("notices.json");
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) return 0;
+    const json = await res.json();
+    const list = Array.isArray(json?.messages) ? json.messages : [];
+    const existingIds = new Set(inboxNotifications.map((n) => n.id));
+    const dismissed = new Set(dismissedNotifIds);
+    let added = 0;
+    const merged = [...inboxNotifications];
+
+    for (const m of list) {
+      if (!m?.id || !m?.title || existingIds.has(m.id) || dismissed.has(m.id))
+        continue;
+      merged.unshift({
+        id: m.id,
+        category: m.category || "notice",
+        title: m.title,
+        body: m.body || "",
+        details: Array.isArray(m.details) ? m.details : [],
+        ts: m.date ? new Date(m.date).getTime() || Date.now() : Date.now(),
+        read: false,
+      });
+      added++;
+    }
+
+    if (added > 0) {
+      await chrome.storage.local.set({
+        inboxNotifications: merged.slice(0, 30),
+      });
+    }
+    return added;
+  } catch {
+    return 0;
+  }
+}
+
+chrome.runtime.onInstalled.addListener((details) => {
   ensureAlarms();
   syncActiveTab();
   updateBadge();
+  syncDeveloperMessages();
+  if (details?.reason === "install" || details?.reason === "update") {
+    const ver = chrome.runtime.getManifest().version;
+    pushInboxNotice({
+      id: `release_v${ver}`,
+      category: "update",
+      title: `What's New in v${ver}`,
+      body: "Floating modern navbar, cleaner controls, 24h timeline, break reminders, and this new Updates & Notices center.",
+      details: [
+        "Floating Modern Navbar: frosted glass dock floats smoothly over content with zero duplicate buttons.",
+        "Updates & Notices Center: view release notes, system alerts, and notices in one place.",
+        "24-Hour Activity Timeline: visual hourly rhythm bar right on the Today hero card.",
+        "Copy Daily Summary: one-click clipboard export of your top sites and productivity mix.",
+        "Break Reminders: optional 30m / 45m / 60m eye-rest alerts in Focus.",
+      ],
+    });
+  }
 });
 
 chrome.runtime.onStartup.addListener(() => {
   ensureAlarms();
   syncActiveTab();
   updateBadge();
+  syncDeveloperMessages();
 });
 
-// Initialize on worker wake without resetting existing alarm schedules
 ensureAlarms();
 withLock(async () => {
   const st = await ensureState();
@@ -765,7 +950,6 @@ withLock(async () => {
     const tab = await getCurrentActiveTab();
     if (tab) await activateTabUnsafe(tab);
   } else {
-    // Flush any pending active gap since lastTimestamp, then resume 1s interval
     await flushRuntimeUnsafe(Date.now(), true);
     startIntervalLoop();
   }

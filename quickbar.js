@@ -56,6 +56,7 @@
     trends: "analytics",
     analytics: "analytics",
     focus: "focus",
+    chat: "chat",
     settings: "settings",
   };
 

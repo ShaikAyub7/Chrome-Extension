@@ -6,7 +6,7 @@ const POMO_ALARM = "pomoEnd";
 const BREAK_ALARM = "breakReminder";
 const FEED_ALARM = "devFeedSync";
 const DEV_FEED_URL =
-  "https://github.com/ShaikAyub7/Chrome-Extension.git/main/notices.json";
+  "https://raw.githubusercontent.com/ShaikAyub7/Chrome-Extension/main/notices.json";
 const MAX_GAP_MS = 10 * 60 * 1000;
 
 let memState = {
@@ -727,7 +727,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg?.type === "SEND_DEV_NOTICE" && msg.notice) {
-    pushInboxNotice(msg.notice).then(() => sendResponse({ ok: true }));
+    const n = msg.notice;
+    const done = n.skipStorage ? Promise.resolve() : pushInboxNotice(n);
+    done.then(() => {
+      try {
+        chrome.notifications.create(n.id || `dev_${Date.now()}`, {
+          type: "basic",
+          iconUrl: "images/image.png",
+          title: n.title || "Developer Notice",
+          message: n.body || "New message in Updates & Notices.",
+          priority: 1,
+        });
+      } catch {}
+      sendResponse({ ok: true });
+    });
     return true;
   }
 });

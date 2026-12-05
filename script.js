@@ -7,6 +7,7 @@ import {
   isSmartAutoLabel,
   normalizeDomain,
 } from "./components/smart-labels.js";
+import { CommunityChat } from "./components/community-chat.js";
 
 document.addEventListener("DOMContentLoaded", () => {
   let current = dayjs();
@@ -211,6 +212,8 @@ document.addEventListener("DOMContentLoaded", () => {
           renderSummary(current.format("ddd MMM DD YYYY"));
         if (btn.dataset.tab === "analytics") renderAnalytics();
         if (btn.dataset.tab === "focus") renderFocus();
+        if (btn.dataset.tab === "chat") CommunityChat.startPolling();
+        else CommunityChat.stopPolling();
         if (btn.dataset.tab === "settings") renderSettings();
       });
     });
@@ -2100,15 +2103,44 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("devSendLocal")?.addEventListener("click", () => {
       const msg = buildPayload();
       if (!msg.title) return showQuickToast("Enter a message title");
-      chrome.runtime.sendMessage({ type: "SEND_DEV_NOTICE", notice: msg }, () => {
-        void chrome.runtime.lastError;
-        if (titleEl) titleEl.value = "";
-        if (bodyEl) bodyEl.value = "";
-        if (detailsEl) detailsEl.value = "";
-        closeDev();
-        renderNotifications();
-        showQuickToast("Message sent to inbox ✓");
-      });
+      const entry = {
+        id: msg.id,
+        category: msg.category,
+        title: msg.title,
+        body: msg.body,
+        details: msg.details,
+        ts: Date.now(),
+        read: false,
+      };
+      chrome.storage.local.get(
+        "inboxNotifications",
+        ({ inboxNotifications = [] }) => {
+          const next = [
+            entry,
+            ...inboxNotifications.filter((n) => n.id !== entry.id),
+          ].slice(0, 30);
+          chrome.storage.local.set({ inboxNotifications: next }, () => {
+            try {
+              chrome.runtime.sendMessage(
+                { type: "SEND_DEV_NOTICE", notice: { ...entry, skipStorage: true } },
+                () => void chrome.runtime.lastError,
+              );
+            } catch {}
+            if (titleEl) titleEl.value = "";
+            if (bodyEl) bodyEl.value = "";
+            if (detailsEl) detailsEl.value = "";
+            closeDev();
+            notifFilter = "all";
+            document
+              .querySelectorAll("#notifFilters .notif-filter-btn")
+              .forEach((b) =>
+                b.classList.toggle("active", b.dataset.filter === "all"),
+              );
+            window.dispatchEvent(new CustomEvent("ttt:open-notifications"));
+            showQuickToast("Message sent to inbox ✓");
+          });
+        },
+      );
     });
 
     document.getElementById("devCopyJson")?.addEventListener("click", () => {

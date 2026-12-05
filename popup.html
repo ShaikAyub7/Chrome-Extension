@@ -36,6 +36,10 @@
                 <i aria-hidden="true" class="lucide-icon lucide-crosshair"></i>
                 <span class="tab-label">Focus</span>
               </button>
+              <button class="tab-btn" data-tab="chat" aria-label="Community Chat" title="Community Chat">
+                <i aria-hidden="true" class="lucide-icon lucide-message-circle"></i>
+                <span class="tab-label">Chat</span>
+              </button>
               <button class="tab-btn" data-tab="settings" aria-label="Settings" title="Settings">
                 <i aria-hidden="true" class="lucide-icon lucide-settings"></i>
                 <span class="tab-label">Settings</span>
@@ -504,6 +508,33 @@
                       <option value="60">60 min</option>
                     </select>
                   </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="tab-chat" class="tab-panel hidden">
+              <div class="panel chat-shell">
+                <div class="chat-head">
+                  <div class="chat-rooms" id="chatRooms">
+                    <button type="button" class="chat-room-btn active" data-room="general">#general</button>
+                    <button type="button" class="chat-room-btn" data-room="focus">#focus</button>
+                    <button type="button" class="chat-room-btn" data-room="tips">#tips</button>
+                  </div>
+                  <div class="chat-nick-wrap">
+                    <input type="text" id="chatNickInput" class="text-input compact-input" maxlength="24" placeholder="Nickname" aria-label="Chat nickname" />
+                    <button type="button" class="btn-secondary btn-sm" id="chatSaveNick" title="Save nickname">Save</button>
+                    <button type="button" class="btn-danger btn-sm hidden" id="chatClearBtn" title="Clear all chat messages (Developer)">
+                      <i aria-hidden="true" class="lucide-icon lucide-trash"></i> Clear
+                    </button>
+                  </div>
+                </div>
+                <div class="chat-status" id="chatStatus">Connecting…</div>
+                <div class="chat-messages" id="chatMessages"></div>
+                <div class="chat-compose">
+                  <input type="text" id="chatInput" class="text-input" maxlength="500" placeholder="Message all users…" aria-label="Chat message" />
+                  <button type="button" class="btn-primary" id="chatSendBtn" title="Send message">
+                    <i aria-hidden="true" class="lucide-icon lucide-send"></i> Send
+                  </button>
                 </div>
               </div>
             </div>

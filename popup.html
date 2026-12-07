@@ -11,7 +11,7 @@
   </head>
   <body>
     <div id="appScreen">
-      <div class="app-shell" data-navbar="modern">
+      <div class="app-shell" data-navbar="classic">
         <div class="menu-dock">
           <header class="menu-bar" id="popupMenu">
             <button
@@ -36,9 +36,12 @@
                 <i aria-hidden="true" class="lucide-icon lucide-crosshair"></i>
                 <span class="tab-label">Focus</span>
               </button>
-              <button class="tab-btn" data-tab="chat" aria-label="Community Chat" title="Community Chat">
-                <i aria-hidden="true" class="lucide-icon lucide-message-circle"></i>
-                <span class="tab-label">Chat</span>
+              <button class="tab-btn" data-tab="chat" aria-label="Community" title="Community">
+                <span class="chat-tab-icon" aria-hidden="true">
+                  <i class="lucide-icon lucide-users"></i>
+                  <span class="notif-badge chat-unread-badge hidden" id="chatUnreadBadge"></span>
+                </span>
+                <span class="tab-label">Community</span>
               </button>
               <button class="tab-btn" data-tab="settings" aria-label="Settings" title="Settings">
                 <i aria-hidden="true" class="lucide-icon lucide-settings"></i>
@@ -59,17 +62,6 @@
             </div>
           </header>
 
-          <button
-            type="button"
-            class="menu-toggle"
-            id="menuToggle"
-            aria-controls="popupMenu"
-            aria-expanded="true"
-            aria-label="Close menu"
-            title="Close menu"
-          >
-            <i aria-hidden="true" class="lucide-icon lucide-x"></i>
-          </button>
         </div>
 
         <main class="stage">
@@ -280,13 +272,40 @@
             <div id="tab-analytics" class="tab-panel hidden">
               <div class="trends-top">
                 <div class="period-row">
-                  <button class="period-btn active" data-period="7">
+                  <button class="period-btn active" data-period="7" aria-pressed="true">
                     7 days
                   </button>
-                  <button class="period-btn" data-period="30">30 days</button>
+                  <button class="period-btn" data-period="30" aria-pressed="false">30 days</button>
+                  <button type="button" class="period-btn" data-period="90" aria-pressed="false">
+                    90 days
+                    <i class="lucide-icon lucide-lock" id="appPassLock" aria-hidden="true"></i>
+                  </button>
                 </div>
                 <div class="trends-delta" id="trendsDelta"></div>
               </div>
+
+              <section class="panel app-pass-panel" aria-labelledby="appPassTitle">
+                <h2 id="appPassTitle" class="card-label">App Pass</h2>
+                <p class="app-pass-benefits">Unlock 90-day trends, site insights, productivity reports, and recurring site blocking.</p>
+                <p id="appPassStatus" class="app-pass-status" role="status"></p>
+                <div class="app-pass-actions">
+                  <button type="button" class="btn-primary btn-sm" id="appPassActivate">Activate App Pass</button>
+                  <button type="button" class="btn-secondary btn-sm hidden" id="appPassManage">Manage subscription</button>
+                  <button type="button" class="btn-secondary btn-sm" id="appPassRefresh">Check access</button>
+                  <button type="button" class="btn-primary btn-sm hidden" id="appPassReport">Download productivity CSV</button>
+                </div>
+              </section>
+
+              <section class="panel app-pass-panel hidden" id="appPassSiteInsights" aria-labelledby="siteInsightsTitle">
+                <h2 class="card-label" id="siteInsightsTitle">Site insights</h2>
+                <p class="card-hint">Compare a site's last 90 days with the previous 90.</p>
+                <label class="schedule-row" for="siteInsightsDomain">
+                  Website
+                  <select class="text-input" id="siteInsightsDomain"></select>
+                </label>
+                <p class="app-pass-status" id="siteInsightsStatus" role="status"></p>
+                <canvas id="siteInsightsChart" aria-label="Weekly time on this site" role="img" style="max-height: 130px"></canvas>
+              </section>
 
               <div class="kpi-strip">
                 <div class="kpi-card">
@@ -302,7 +321,7 @@
                   <span class="kpi-val" id="kpiFocus">0</span>
                 </div>
                 <div class="kpi-card">
-                  <span class="kpi-label">Peak hour</span>
+                  <span class="kpi-label" id="peakHourLabel">Peak hour</span>
                   <span class="kpi-val" id="kpiPeak">—</span>
                 </div>
               </div>
@@ -316,7 +335,7 @@
                   ></canvas>
                 </div>
                 <div class="panel">
-                  <div class="card-label">24-hour rhythm</div>
+                  <div class="card-label" id="hourlyChartLabel">24-hour rhythm</div>
                   <canvas id="hourlyChart" style="max-height: 155px"></canvas>
                 </div>
               </div>
@@ -402,6 +421,36 @@
                   </div>
                   <div id="blockQuickSuggest" class="quick-suggest-row"></div>
                   <ul class="tag-list" id="blockSiteList"></ul>
+
+                  <div class="card-label gap-top">Recurring site blocking</div>
+                  <p class="card-hint">Automatically block your focus list on the days and hours you choose.</p>
+                  <button type="button" class="btn-secondary btn-sm" id="weeklyBlockUnlock">View App Pass</button>
+                  <form class="schedule-box hidden" id="weeklyBlockForm">
+                    <label class="schedule-row">
+                      Enable weekly blocking
+                      <input type="checkbox" id="weeklyBlockEnabled" />
+                    </label>
+                    <fieldset class="weekly-block-days">
+                      <legend>Start days</legend>
+                      <label><input type="checkbox" name="weeklyBlockDay" value="1" /> Mon</label>
+                      <label><input type="checkbox" name="weeklyBlockDay" value="2" /> Tue</label>
+                      <label><input type="checkbox" name="weeklyBlockDay" value="3" /> Wed</label>
+                      <label><input type="checkbox" name="weeklyBlockDay" value="4" /> Thu</label>
+                      <label><input type="checkbox" name="weeklyBlockDay" value="5" /> Fri</label>
+                      <label><input type="checkbox" name="weeklyBlockDay" value="6" /> Sat</label>
+                      <label><input type="checkbox" name="weeklyBlockDay" value="0" /> Sun</label>
+                    </fieldset>
+                    <label class="schedule-row" for="weeklyBlockStart">
+                      Start time
+                      <input type="time" class="text-input time-input" id="weeklyBlockStart" required />
+                    </label>
+                    <label class="schedule-row" for="weeklyBlockEnd">
+                      End time
+                      <input type="time" class="text-input time-input" id="weeklyBlockEnd" required />
+                    </label>
+                    <button class="btn-primary btn-sm" type="submit">Save weekly block</button>
+                    <p class="app-pass-status" id="weeklyBlockStatus" role="status"></p>
+                  </form>
                 </div>
 
                 <div class="panel">
@@ -513,30 +562,75 @@
             </div>
 
             <div id="tab-chat" class="tab-panel hidden">
-              <div class="panel chat-shell">
-                <div class="chat-head">
-                  <div class="chat-rooms" id="chatRooms">
-                    <button type="button" class="chat-room-btn active" data-room="general">#general</button>
-                    <button type="button" class="chat-room-btn" data-room="focus">#focus</button>
-                    <button type="button" class="chat-room-btn" data-room="tips">#tips</button>
-                  </div>
+              <section class="panel chat-shell" aria-labelledby="communityTitle">
+                <div class="community-heading">
+                  <h2 id="communityTitle">Community</h2>
+                  <button type="button" class="btn-secondary btn-sm" id="communitySettingsBtn" aria-expanded="false" aria-controls="communitySettings">Member settings</button>
+                </div>
+                <div class="community-settings hidden" id="communitySettings">
+                  <p>Posts are public. Use a nickname and keep personal details private. Be respectful, stay on topic, and avoid spam.</p>
                   <div class="chat-nick-wrap">
-                    <input type="text" id="chatNickInput" class="text-input compact-input" maxlength="24" placeholder="Nickname" aria-label="Chat nickname" />
-                    <button type="button" class="btn-secondary btn-sm" id="chatSaveNick" title="Save nickname">Save</button>
-                    <button type="button" class="btn-danger btn-sm hidden" id="chatClearBtn" title="Clear all chat messages (Developer)">
+                    <input type="text" id="chatNickInput" class="text-input compact-input" maxlength="24" placeholder="Nickname" aria-label="Community nickname" />
+                    <button type="button" class="btn-secondary btn-sm" id="chatSaveNick">Save nickname</button>
+                  </div>
+                  <div id="communityMuted" class="community-muted"></div>
+                </div>
+                <div class="chat-head">
+                  <div class="chat-rooms" id="chatRooms" role="group" aria-label="Community channels">
+                    <button type="button" class="chat-room-btn active" data-room="general" aria-pressed="true">#general</button>
+                    <button type="button" class="chat-room-btn" data-room="focus" aria-pressed="false">#focus</button>
+                    <button type="button" class="chat-room-btn" data-room="tips" aria-pressed="false">#tips</button>
+                  </div>
+                  <div class="community-tools">
+                    <input type="search" id="communitySearch" class="text-input compact-input" placeholder="Search recent posts" aria-label="Search recent posts in this channel" />
+                    <button type="button" class="btn-secondary btn-sm hidden" id="communityReportsBtn" aria-pressed="false">Reports</button>
+                    <button type="button" class="btn-danger btn-sm hidden" id="chatClearBtn" title="Clear channel posts (Developer)">
                       <i aria-hidden="true" class="lucide-icon lucide-trash"></i> Clear
                     </button>
                   </div>
                 </div>
-                <div class="chat-status" id="chatStatus">Connecting…</div>
-                <div class="chat-messages" id="chatMessages"></div>
-                <div class="chat-compose">
-                  <input type="text" id="chatInput" class="text-input" maxlength="500" placeholder="Message all users…" aria-label="Chat message" />
-                  <button type="button" class="btn-primary" id="chatSendBtn" title="Send message">
-                    <i aria-hidden="true" class="lucide-icon lucide-send"></i> Send
-                  </button>
+                <p class="community-description" id="communityDescription">Introduce yourself or ask about Tab Time Tracker.</p>
+                <div class="community-checkin hidden" id="communityCheckin">
+                  <div><strong>Daily focus check-in</strong><p>What are you working on today?</p></div>
+                  <button type="button" class="btn-secondary btn-sm" id="communityCheckinBtn">Check in</button>
                 </div>
-              </div>
+                <div class="chat-status-row">
+                  <div class="chat-status" id="chatStatus" role="status">Connecting…</div>
+                  <span class="chat-online unavailable" id="chatOnlineCount" role="status">Checking who’s online…</span>
+                </div>
+                <div class="chat-messages" id="chatMessages" role="region" aria-label="Community posts"></div>
+                <form id="communityCompose">
+                  <div class="community-context hidden" id="communityContext">
+                    <span id="communityContextLabel"></span>
+                    <button type="button" class="btn-secondary btn-sm" id="communityCancel">Cancel</button>
+                  </div>
+                  <div class="chat-compose">
+                    <input type="text" id="chatInput" class="text-input" maxlength="500" placeholder="Write a public post…" aria-label="Public post" required />
+                    <button type="submit" class="btn-primary" id="chatSendBtn">
+                      <i aria-hidden="true" class="lucide-icon lucide-send"></i> Post
+                    </button>
+                  </div>
+                  <label class="community-share"><input type="checkbox" id="communityShareFocus" /> Include today’s focus minutes</label>
+                </form>
+                <dialog class="community-dialog" id="communityReportDialog" aria-labelledby="communityReportTitle">
+                  <form id="communityReportForm">
+                    <h3 id="communityReportTitle">Report post</h3>
+                    <label for="communityReportReason">Reason</label>
+                    <select class="text-input" id="communityReportReason" required>
+                      <option value="">Choose a reason</option>
+                      <option value="spam">Spam</option>
+                      <option value="harassment">Harassment</option>
+                      <option value="personal_info">Personal information</option>
+                      <option value="other">Other guideline violation</option>
+                    </select>
+                    <div class="chat-status error" id="communityReportError" role="alert"></div>
+                    <div class="community-dialog-actions">
+                      <button type="button" class="btn-secondary btn-sm" id="communityReportCancel">Cancel</button>
+                      <button type="submit" class="btn-primary btn-sm" id="communityReportSubmit">Submit report</button>
+                    </div>
+                  </form>
+                </dialog>
+              </section>
             </div>
 
             <div id="tab-settings" class="tab-panel hidden">
@@ -581,15 +675,6 @@
                     </button>
                   </div>
                   <div class="accent-row" id="accentSwatches"></div>
-                  <div class="card-label navbar-label" id="navbarLabel">Navbar</div>
-                  <div class="theme-seg navbar-seg" id="navbarSeg" role="group" aria-labelledby="navbarLabel">
-                    <button type="button" class="theme-seg-btn active" data-navbar-style="modern" aria-pressed="true">
-                      <i aria-hidden="true" class="lucide-icon lucide-panel-bottom"></i> Modern
-                    </button>
-                    <button type="button" class="theme-seg-btn" data-navbar-style="classic" aria-pressed="false">
-                      <i aria-hidden="true" class="lucide-icon lucide-panel-left"></i> Classic
-                    </button>
-                  </div>
                 </div>
 
                 <div class="panel">

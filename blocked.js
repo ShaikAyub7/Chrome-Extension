@@ -36,6 +36,10 @@ if (reason === "limit") {
     used && limit
       ? `You've spent ${used}m on ${normalizeDomain(domain)} today (limit: ${limit}m).`
       : `You've reached your daily time limit for ${normalizeDomain(domain)}.`;
+} else if (reason === "weekly") {
+  badge.innerHTML =
+    '<i aria-hidden="true" class="lucide-icon lucide-calendar-check"></i> Weekly Block Active';
+  msg.textContent = "This site is on your focus list and you’re inside your scheduled blocking hours.";
 } else if (reason === "calendar") {
   badge.innerHTML =
     '<i aria-hidden="true" class="lucide-icon lucide-calendar-check"></i> Calendar Meeting Focus';
@@ -52,7 +56,7 @@ chrome.storage.local.get(
   ({ theme, accentColor, focusMode }) => {
     applyAppearance(theme || "light", accentColor || "indigo");
 
-    if (focusMode?.active && focusMode.endTime && reason !== "limit") {
+    if (focusMode?.active && focusMode.endTime && (reason === "focus" || reason === "calendar")) {
       timerPill.classList.remove("hidden");
       const tick = () => {
         const rem = Math.max(0, focusMode.endTime - Date.now());

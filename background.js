@@ -1,4 +1,6 @@
 import { normalizeDomain, domainMatches } from "./components/smart-labels.js";
+import { getAppPassStatus } from "./components/app-pass.js";
+import { isWeeklyBlockScheduled } from "./components/weekly-block.js";
 
 const HEARTBEAT_ALARM = "trackingHeartbeat";
 const MIDNIGHT_ALARM = "midnight";
@@ -22,6 +24,7 @@ let memState = {
 let intervalId = null;
 let lockChain = Promise.resolve();
 let lastPopupPing = 0;
+let scheduledBlockCheck;
 
 function withLock(fn) {
   const next = lockChain.then(fn, fn);
@@ -441,10 +444,23 @@ async function checkBlockingForTab(tabId, url) {
     "siteLimits",
     "strictSiteLimits",
     "siteSnoozes",
+    "weeklyBlockRule",
   ]);
 
   const snoozes = data.siteSnoozes || {};
   if (snoozes[norm] && snoozes[norm] > now) return false;
+
+  if (
+    isWeeklyBlockScheduled(data.weeklyBlockRule, new Date(now)) &&
+    (data.blockSites || []).some((site) => domainMatches(domain, site))
+  ) {
+    const access = await readScheduledBlockAccess();
+    if (access?.allowed) {
+      redirectToBlocked(tabId, { domain, reason: "weekly", url });
+      return true;
+    }
+    if (!access) refreshScheduledBlocks();
+  }
 
   const fm = data.focusMode;
   if (fm?.active && !fm.calendarTriggered) {
@@ -482,6 +498,49 @@ async function checkBlockingForTab(tabId, url) {
   }
 
   return false;
+}
+
+async function readScheduledBlockAccess() {
+  const { scheduledBlockAccess } = await chrome.storage.session
+    .get("scheduledBlockAccess")
+    .catch(() => ({}));
+  if (scheduledBlockAccess?.expiresAt > Date.now()) return scheduledBlockAccess;
+}
+
+function refreshScheduledBlocks() {
+  if (scheduledBlockCheck) return;
+  scheduledBlockCheck = (async () => {
+    const { weeklyBlockRule, blockSites } = await chrome.storage.local.get([
+      "weeklyBlockRule",
+      "blockSites",
+    ]);
+    if (!blockSites?.length || !isWeeklyBlockScheduled(weeklyBlockRule)) return;
+    let access = await readScheduledBlockAccess();
+    if (!access) {
+      const status = await getAppPassStatus();
+      access = {
+        allowed: status === "active",
+        expiresAt: Date.now() + (status === "active" ? 300_000 : 60_000),
+      };
+      await chrome.storage.session.set({ scheduledBlockAccess: access });
+      access = await readScheduledBlockAccess();
+    }
+    if (!access?.allowed) return;
+
+    const tabs = await chrome.tabs.query({ active: true });
+    await withLock(async () => {
+      for (const { id } of tabs) {
+        // Re-read the current URL after the access check and lock wait.
+        const tab = await chrome.tabs.get(id).catch(() => null);
+        const url = tab?.url || tab?.pendingUrl;
+        const domain = extractDomain(url);
+        if (tab?.active && domain && blockSites.some((site) => domainMatches(domain, site))) {
+          await checkBlockingForTab(tab.id, url);
+        }
+      }
+    });
+  })().catch((error) => console.warn("Couldn't check weekly blocking:", error))
+    .finally(() => { scheduledBlockCheck = undefined; });
 }
 
 async function incrementSessionUnsafe(domain) {
@@ -747,6 +806,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
+  if (changes.weeklyBlockRule || changes.blockSites) {
+    refreshScheduledBlocks();
+  }
   if (changes.focusMode) {
     const fm = changes.focusMode.newValue;
     if (fm?.active && !fm.calendarTriggered && fm.endTime) {
@@ -817,6 +879,7 @@ async function ensureAlarms() {
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === HEARTBEAT_ALARM) {
+    refreshScheduledBlocks();
     withLock(async () => {
       await ensureState();
       if (memState.activeDomain) {

@@ -8,6 +8,13 @@ import {
   normalizeDomain,
 } from "./components/smart-labels.js";
 import { CommunityChat } from "./components/community-chat.js";
+import {
+  activateAppPass,
+  getAppPassStatus,
+  manageAppPass,
+  usesEdgeListingId,
+} from "./components/app-pass.js";
+import { buildSiteInsights } from "./components/site-insights.js";
 
 document.addEventListener("DOMContentLoaded", () => {
   let current = dayjs();
@@ -15,6 +22,12 @@ document.addEventListener("DOMContentLoaded", () => {
   let analyticsChart = null;
   let hourlyChartInstance = null;
   let analyticsPeriod = 7;
+  let analyticsRequest = 0;
+  let appPassStatus;
+  const appPassPeriod = 90;
+  let siteInsights = [];
+  let siteInsightDates = [];
+  let siteInsightsChart;
 
   let pomoMin = 25;
   let pomoSec = 0;
@@ -36,14 +49,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function initApp() {
     setupAppearance();
-    setupNavbar();
     setupTabs();
+    CommunityChat.watchUnread();
     setupLiveControls();
     setupSlider();
     setupCalendar();
     setupSiteControls();
     setupDeleteBtn();
     setupAnalyticsControls();
+    setupWeeklyBlockControls();
     setupFocusHandlers();
     setupSettingsHandlers();
     setupExport();
@@ -133,54 +147,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  function setupNavbar() {
-    const menu = document.getElementById("popupMenu");
-    const shell = menu.closest(".app-shell");
-    const menuToggle = document.getElementById("menuToggle");
-    const choices = document.querySelectorAll("#navbarSeg [data-navbar-style]");
-
-    function setMenuOpen(isOpen) {
-      const label = isOpen ? "Close menu" : "Open menu";
-      menu.hidden = !isOpen;
-      menu.inert = !isOpen;
-      menuToggle.setAttribute("aria-expanded", String(isOpen));
-      menuToggle.setAttribute("aria-label", label);
-      menuToggle.title = label;
-      menuToggle.firstElementChild.classList.toggle("lucide-x", isOpen);
-      menuToggle.firstElementChild.classList.toggle("lucide-menu", !isOpen);
-    }
-
-    function applyNavbarStyle(value) {
-      const style = value === "classic" ? "classic" : "modern";
-      if (shell.dataset.navbar === style) return;
-      shell.dataset.navbar = style;
-      setMenuOpen(true);
-      choices.forEach((choice) => {
-        const selected = choice.dataset.navbarStyle === style;
-        choice.classList.toggle("active", selected);
-        choice.setAttribute("aria-pressed", String(selected));
-      });
-    }
-
-    menuToggle.addEventListener("click", () => setMenuOpen(menu.hidden));
-    choices.forEach((choice) => {
-      choice.addEventListener("click", () => {
-        const navbarStyle = choice.dataset.navbarStyle;
-        chrome.storage.local.set({ navbarStyle }, () => {
-          if (!chrome.runtime.lastError) applyNavbarStyle(navbarStyle);
-        });
-      });
-    });
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === "local" && changes.navbarStyle) {
-        applyNavbarStyle(changes.navbarStyle.newValue);
-      }
-    });
-    chrome.storage.local.get("navbarStyle", ({ navbarStyle }) => {
-      applyNavbarStyle(navbarStyle);
-    });
-  }
-
   function setupTabs() {
     const openDash = () =>
       chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") });
@@ -210,8 +176,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (btn.dataset.tab === "summary")
           renderSummary(current.format("ddd MMM DD YYYY"));
-        if (btn.dataset.tab === "analytics") renderAnalytics();
-        if (btn.dataset.tab === "focus") renderFocus();
+        if (btn.dataset.tab === "analytics") {
+          renderAnalytics();
+          refreshAppPass();
+        }
+        if (btn.dataset.tab === "focus") {
+          renderFocus();
+          refreshAppPass();
+        }
         if (btn.dataset.tab === "chat") CommunityChat.startPolling();
         else CommunityChat.stopPolling();
         if (btn.dataset.tab === "settings") renderSettings();
@@ -823,23 +795,204 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function setupAnalyticsControls() {
-    document.querySelectorAll(".period-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document
-          .querySelectorAll(".period-btn")
-          .forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        analyticsPeriod = parseInt(btn.dataset.period, 10);
-        renderAnalytics();
+    let selection = 0;
+    const controls = document.querySelectorAll(".period-btn");
+    controls.forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const request = ++selection;
+        const period = Number(btn.dataset.period);
+        if (period === appPassPeriod) {
+          const active = await refreshAppPass();
+          if (request !== selection) return;
+          if (!active) {
+            document.getElementById("appPassActivate").focus();
+            return;
+          }
+        }
+        selectAnalyticsPeriod(period);
       });
+    });
+
+    document.getElementById("appPassRefresh").addEventListener("click", () => {
+      refreshAppPass(true);
+    });
+    document.getElementById("appPassActivate").addEventListener("click", (event) => {
+      openAppPassPage(event.currentTarget, activateAppPass);
+    });
+    document.getElementById("appPassManage").addEventListener("click", (event) => {
+      openAppPassPage(event.currentTarget, manageAppPass);
+    });
+    document.getElementById("appPassReport").addEventListener("click", (event) => {
+      downloadProductivityReport(event.currentTarget);
+    });
+    document.getElementById("siteInsightsDomain").addEventListener("change", renderSiteInsight);
+    window.addEventListener("focus", () => {
+      if (["tab-analytics", "tab-focus"].some((tab) =>
+        !document.getElementById(tab).classList.contains("hidden"),
+      )) {
+        refreshAppPass();
+      }
     });
   }
 
+  function selectAnalyticsPeriod(period) {
+    analyticsPeriod = period;
+    document.querySelectorAll(".period-btn").forEach((button) => {
+      const selected = Number(button.dataset.period) === period;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    renderAnalytics();
+  }
+
+  function hasAppPassAccess() {
+    return appPassStatus === "active";
+  }
+
+  async function refreshAppPass(force = false) {
+    const status = document.getElementById("appPassStatus");
+    const refresh = document.getElementById("appPassRefresh");
+    if (!appPassStatus || force) status.textContent = "Checking App Pass access…";
+    refresh.disabled = true;
+    appPassStatus = await getAppPassStatus({ refresh: force });
+    refresh.disabled = false;
+
+    const active = hasAppPassAccess();
+    const messages = {
+      active: "App Pass is active.",
+      inactive: "Activate Tab Time Tracker with your App Pass.",
+      unavailable: "App Pass access could not be verified. Try checking again shortly.",
+    };
+    status.textContent = active || usesEdgeListingId()
+      ? messages[appPassStatus]
+      : "App Pass unlocks paid features in the copy installed from Microsoft Edge Add-ons.";
+    document.getElementById("appPassActivate").classList.toggle("hidden", active);
+    document.getElementById("appPassManage").classList.toggle("hidden", !active);
+    document.getElementById("appPassReport").classList.toggle("hidden", !active);
+    document.getElementById("appPassLock").classList.toggle("hidden", active);
+    document.getElementById("appPassSiteInsights").classList.toggle("hidden", !active);
+    document.getElementById("weeklyBlockForm").classList.toggle("hidden", !active);
+    document.getElementById("weeklyBlockUnlock").classList.toggle("hidden", active);
+    if (active && !document.getElementById("tab-analytics").classList.contains("hidden")) {
+      loadSiteInsights().catch(() => {
+        document.getElementById("siteInsightsStatus").textContent = "Couldn't load site insights.";
+      });
+    }
+    if (!active && analyticsPeriod === appPassPeriod) selectAnalyticsPeriod(30);
+    return active;
+  }
+
+  async function loadSiteInsights() {
+    const keys = getLastNDayKeys(appPassPeriod * 2).reverse();
+    const data = await chrome.storage.local.get([...keys, "ignoreList"]);
+    if (!hasAppPassAccess()) return;
+
+    siteInsightDates = keys.slice(appPassPeriod);
+    siteInsights = buildSiteInsights(data, siteInsightDates, keys.slice(0, appPassPeriod));
+    const select = document.getElementById("siteInsightsDomain");
+    const selected = select.value;
+    select.replaceChildren(...siteInsights.map(({ domain }) => new Option(domain, domain)));
+    if (siteInsights.some((site) => site.domain === selected)) select.value = selected;
+    select.disabled = siteInsights.length === 0;
+    renderSiteInsight();
+  }
+
+  function renderSiteInsight() {
+    if (!hasAppPassAccess()) return;
+    const domain = document.getElementById("siteInsightsDomain").value;
+    const status = document.getElementById("siteInsightsStatus");
+    const canvas = document.getElementById("siteInsightsChart");
+    siteInsightsChart?.destroy();
+    siteInsightsChart = null;
+    const site = siteInsights.find((item) => item.domain === domain);
+    canvas.classList.toggle("hidden", !site);
+    if (!site) {
+      status.textContent = "Site insights will appear after you browse.";
+      return;
+    }
+    status.textContent = `${fmtMsShort(site.currentMs)} tracked · ${site.sessions} sessions · ${fmtMsShort(site.previousMs)} in the previous 90 days`;
+    const labels = [];
+    const totals = [];
+    for (let start = 0; start < site.dailyMs.length; start += 7) {
+      labels.push(dayjs(siteInsightDates[start]).format("MMM D"));
+      totals.push(site.dailyMs.slice(start, start + 7).reduce((sum, ms) => sum + ms, 0));
+    }
+    siteInsightsChart = renderUsageChart(canvas.getContext("2d"), labels, totals);
+  }
+
+  function setupWeeklyBlockControls() {
+    const form = document.getElementById("weeklyBlockForm");
+    const enabled = document.getElementById("weeklyBlockEnabled");
+    const start = document.getElementById("weeklyBlockStart");
+    const end = document.getElementById("weeklyBlockEnd");
+    const days = [...form.querySelectorAll('[name="weeklyBlockDay"]')];
+    const status = document.getElementById("weeklyBlockStatus");
+    const save = form.querySelector('button[type="submit"]');
+
+    function fill(rule) {
+      enabled.checked = rule?.enabled === true;
+      start.value = rule?.start || "09:00";
+      end.value = rule?.end || "17:00";
+      const selected = rule?.days || [1, 2, 3, 4, 5];
+      days.forEach((day) => { day.checked = selected.includes(Number(day.value)); });
+    }
+    fill();
+    chrome.storage.local.get("weeklyBlockRule")
+      .then(({ weeklyBlockRule }) => fill(weeklyBlockRule))
+      .catch(() => { status.textContent = "Couldn't load the saved weekly block."; });
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes.weeklyBlockRule) fill(changes.weeklyBlockRule.newValue);
+    });
+    document.getElementById("weeklyBlockUnlock").addEventListener("click", () => {
+      document.querySelector('.tab-btn[data-tab="analytics"]').click();
+      document.getElementById("appPassTitle").scrollIntoView({ block: "nearest" });
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      save.disabled = true;
+      try {
+        if (!(await refreshAppPass())) return;
+        const rule = {
+          enabled: enabled.checked,
+          start: start.value,
+          end: end.value,
+          days: days.filter((day) => day.checked).map((day) => Number(day.value)),
+        };
+        if (rule.enabled && (rule.days.length === 0 || rule.start === rule.end)) {
+          status.textContent = "Choose at least one day and different start and end times.";
+          return;
+        }
+        await chrome.storage.local.set({ weeklyBlockRule: rule });
+        const { blockSites } = await chrome.storage.local.get("blockSites");
+        status.textContent = !rule.enabled ? "Weekly blocking is off."
+          : blockSites?.length ? "Weekly block saved."
+          : "Weekly block saved. Add a site to your focus list to start blocking.";
+      } catch {
+        status.textContent = "Couldn't save the weekly block. Try again.";
+      } finally {
+        save.disabled = false;
+      }
+    });
+  }
+
+  async function openAppPassPage(button, action) {
+    button.disabled = true;
+    try {
+      await action();
+    } catch {
+      showQuickToast("Couldn't open App Pass. Try again.");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   function renderAnalytics() {
-    const keys = getLastNDayKeys(analyticsPeriod).reverse();
-    const prevKeys = Array.from({ length: analyticsPeriod }, (_, i) =>
+    const request = ++analyticsRequest;
+    const period = analyticsPeriod;
+    const keys = getLastNDayKeys(period).reverse();
+    const prevKeys = Array.from({ length: period }, (_, i) =>
       dayjs()
-        .subtract(analyticsPeriod + i, "day")
+        .subtract(period + i, "day")
         .format("ddd MMM DD YYYY"),
     );
     const streakDays = getLastNDayKeys(30);
@@ -855,6 +1008,7 @@ document.addEventListener("DOMContentLoaded", () => {
         "dailyLimitHours",
       ],
       (data) => {
+        if (request !== analyticsRequest) return;
         const ignored = data.ignoreList || [];
         const labels = data.siteLabels || {};
         const autoCat = data.autoCategorize !== false;
@@ -903,7 +1057,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const hourlyBuckets = new Array(24).fill(0);
         const hu = data.hourlyUsage || {};
-        keys.forEach((k) => {
+        // The background service only keeps about a month of hourly detail.
+        const showRecentHours = period === appPassPeriod;
+        document.getElementById("peakHourLabel").textContent =
+          showRecentHours ? "Peak hour (30d)" : "Peak hour";
+        document.getElementById("hourlyChartLabel").textContent =
+          showRecentHours ? "24-hour rhythm (last 30 days)" : "24-hour rhythm";
+        keys.slice(-30).forEach((k) => {
           const dayH = hu[k] || {};
           for (const [hr, ms] of Object.entries(dayH)) {
             const idx = parseInt(hr, 10);
@@ -958,15 +1118,20 @@ document.addEventListener("DOMContentLoaded", () => {
     const ctx = document.getElementById("analyticsChart")?.getContext("2d");
     if (!ctx) return;
     if (analyticsChart) analyticsChart.destroy();
+    const labels = keys.map((k) => dayjs(k, "ddd MMM DD YYYY").format("MMM D"));
+    analyticsChart = renderUsageChart(ctx, labels, totals);
+  }
+
+  function renderUsageChart(ctx, labels, totals) {
     const styles = getComputedStyle(document.documentElement);
     const accent = styles.getPropertyValue("--accent").trim() || "#5b4bf0";
     const muted = styles.getPropertyValue("--text-muted").trim() || "#71717a";
     const gridCol = styles.getPropertyValue("--border").trim() || "#e5e8f0";
 
-    analyticsChart = new Chart(ctx, {
+    return new Chart(ctx, {
       type: "bar",
       data: {
-        labels: keys.map((k) => dayjs(k, "ddd MMM DD YYYY").format("MMM D")),
+        labels,
         datasets: [
           {
             data: totals.map((ms) => +(ms / 3600000).toFixed(2)),
@@ -1076,17 +1241,23 @@ document.addEventListener("DOMContentLoaded", () => {
       .join("");
   }
 
+  function getProductivityTotals(domainTotals, labels, autoCat) {
+    const totals = { productive: 0, neutral: 0, distracting: 0 };
+    for (const [dom, ms] of domainTotals) {
+      const label = getEffectiveLabel(dom, labels, autoCat);
+      const category = label === "productive" || label === "distracting" ? label : "neutral";
+      totals[category] += ms;
+    }
+    return totals;
+  }
+
   function renderProductivity(domainTotals, labels, autoCat) {
-    const total = Object.values(domainTotals).reduce((s, v) => s + v, 0) || 1;
-    let p = 0,
-      n = 0,
-      d = 0;
-    Object.entries(domainTotals).forEach(([dom, ms]) => {
-      const l = getEffectiveLabel(dom, labels, autoCat);
-      if (l === "productive") p += ms;
-      else if (l === "distracting") d += ms;
-      else n += ms;
-    });
+    const { productive: p, neutral: n, distracting: d } = getProductivityTotals(
+      Object.entries(domainTotals),
+      labels,
+      autoCat,
+    );
+    const total = p + n + d || 1;
     const score = Math.round((p / total) * 100);
     const pctP = Math.round((p / total) * 100);
     const pctN = Math.round((n / total) * 100);
@@ -1718,6 +1889,41 @@ document.addEventListener("DOMContentLoaded", () => {
         renderSettings();
       });
     });
+  }
+
+  async function downloadProductivityReport(button) {
+    button.disabled = true;
+    try {
+      if (!(await refreshAppPass())) return;
+      const keys = getLastNDayKeys(appPassPeriod).reverse();
+      const data = await chrome.storage.local.get([
+        ...keys,
+        "ignoreList",
+        "siteLabels",
+        "autoCategorize",
+      ]);
+      if (!hasAppPassAccess()) return;
+      const ignored = data.ignoreList || [];
+      const rows = ["Date,Tracked minutes,Productive minutes,Neutral minutes,Distracting minutes"];
+      for (const key of keys) {
+        const domainTotals = Object.entries(data[key] || {})
+          .filter(([domain]) => !ignored.some((site) => domainMatches(domain, site)))
+          .map(([domain, value]) => [domain, value.runtime || 0]);
+        const { productive, neutral, distracting } = getProductivityTotals(
+          domainTotals,
+          data.siteLabels || {},
+          data.autoCategorize !== false,
+        );
+        const minutes = [productive + neutral + distracting, productive, neutral, distracting]
+          .map((ms) => (ms / 60000).toFixed(2));
+        rows.push([dayjs(key).format("YYYY-MM-DD"), ...minutes].join(","));
+      }
+      download("tab-tracker-productivity-90-days.csv", rows.join("\r\n") + "\r\n", "text/csv");
+    } catch {
+      showQuickToast("Couldn't download the productivity report. Try again.");
+    } finally {
+      button.disabled = false;
+    }
   }
 
   function download(name, content, type) {

@@ -23,6 +23,7 @@ A lightweight, privacy-first browser extension that tracks your time per site, w
 - [Install from the Microsoft Edge Add-ons store](#-install-from-the-microsoft-edge-add-ons-store)
 - [Install manually (any Chromium browser)](#-install-manually-any-chromium-browser)
 - [Using the extension](#-using-the-extension)
+- [App Pass](#app-pass)
 - [Privacy](#-privacy)
 - [Project structure](#-project-structure)
 - [Contributing](#-contributing)
@@ -52,6 +53,11 @@ A lightweight, privacy-first browser extension that tracks your time per site, w
 - Light and dark mode
 - Drag-and-drop reordering of your site list
 
+**Community**
+- Introduce yourself in #general, share a focus goal or progress in the daily #focus check-in, or share a productivity tip in #tips.
+- Search recent posts in a channel, reply, and use Support to encourage someone.
+- Report posts for moderator review or mute a member from your own view. Manage your nickname and muted members in Member settings.
+
 **Extras**
 - Optional sync of your settings across devices via your browser account
 - Export your data anytime as CSV or JSON
@@ -62,13 +68,11 @@ A lightweight, privacy-first browser extension that tracks your time per site, w
 
 The easiest way to get Tab Time Tracker:
 
-1. Open the [Tab Time Tracker listing on the Microsoft Edge Add-ons store](#) *(replace this link with your published listing URL once it's live)*.
+1. Open the [Tab Time Tracker listing on the Microsoft Edge Add-ons store](https://microsoftedge.microsoft.com/addons/detail/aoecofhfffbfnkekppdgicmnfjmfdmoe).
 2. Click **Get** (or **Add to Microsoft Edge**).
 3. Confirm the permissions prompt by clicking **Add extension**.
 4. Pin it for easy access: click the puzzle-piece **Extensions** icon in Edge's toolbar, then click the pin next to **Tab Time Tracker**.
 5. Click the icon any time to open the popup and see today's stats.
-
-> Not published yet? See [Install manually](#-install-manually-any-chromium-browser) below — it works today without waiting on store review.
 
 ---
 
@@ -104,11 +108,25 @@ To update later: pull the latest changes (or download the new ZIP), then click t
 
 ---
 
+## App Pass
+
+Open **Trends** and select **Activate App Pass**. Confirm activation on App Pass, then reopen the popup or select **Check access**. An active pass unlocks:
+
+- **90-day browsing trends.** Compare browsing time with the prior 90 days when history is available, and see your most-used sites and productivity mix over the selected period.
+- **Site insights.** In **Trends**, choose a site to see weekly usage, tracked time, session count, and time spent in the prior 90 days.
+- **Productivity report.** Download a CSV with daily tracked, productive, neutral, and distracting minutes for the last 90 days. The report uses your current site labels and excludes ignored sites.
+- **Recurring site blocking.** In **Focus**, pick the days and local hours when the extension should block your focus list. A schedule that ends after midnight starts on each selected day and continues into the next morning.
+
+The extension bundles the official [App Pass SDK](https://github.com/chrome-stats/app-pass-sdk) (version 2.0.5) and uses the installed extension ID for activation. For Microsoft Edge, use the public listing with CRX ID `aoecofhfffbfnkekppdgicmnfjmfdmoe` in the [App Pass Partner Dashboard](https://joinapppass.com/partner). Once the store update is live, set its integration status to **Ready for review** and confirm the live version. After App Pass marks the integration **Live**, test activation from the store-installed copy and confirm the ID on `edge://extensions`.
+
+For local testing, the source manifest uses the public key from the Edge listing so an unpacked copy uses that same CRX ID. Use a separate browser profile if you want to test the unpacked and store copies side by side.
+
 ## 🔒 Privacy
 
-- All browsing data is stored **locally on your device**.
-- Nothing is collected, sold, or transmitted to any server.
-- Optional sync uses your browser's own built-in account sync — Tab Time Tracker has no backend of its own.
+- Browsing activity stays on your device. Optional browser sync covers extension settings.
+- Community posts and nicknames are public and stored by the Community backend. Opening Community shares a browser-generated identifier for the online count.
+- Your focus minutes are shared with a post only when you select **Include today’s focus minutes**.
+- Opening Trends or Focus, or running a recurring block, checks access using the extension ID and your App Pass browser session. Browsing history, blocklists, and productivity reports stay on your device.
 - You can export (CSV/JSON) or permanently clear all data at any time from **Settings**.
 
 ---

@@ -113,16 +113,6 @@
         run: () => window.dispatchEvent(new CustomEvent("ttt:open-dev-broadcast")),
       };
     }
-    if (verb === "navbar") {
-      const style = (rest[0] || "").toLowerCase();
-      if (style === "modern" || style === "classic") {
-        return {
-          text: `Switch navbar to <b>${style}</b>`,
-          run: () => set({ navbarStyle: style }).then(() => toast(`Navbar: ${style}`)),
-        };
-      }
-      return { error: "navbar modern · classic" };
-    }
     if (verb === "dashboard" || verb === "dash") {
       return {
         text: "Open <b>Full Dashboard</b>",

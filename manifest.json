@@ -2,7 +2,8 @@
   "manifest_version": 3,
   "name": "Tab Time Tracker",
   "description": "Track browsing time, set daily limits, block distracting sites, and boost productivity with a Pomodoro timer.",
-  "version": "5.3.1",
+  "version": "5.5.2",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAq7xGnXa3LYmkV4xaJOKaYBGETVpxX3ItbQkDwO0/K9Hfd/Ok1APyy3m1vx0vlL+VOpWZd+cEFQaXfWFCyv6iv9XaxX+b0bJfFGxaPMl9mMYVt2C2abHSkjA9z1d2ZleLNU+2egJMt3qtT5dxauAQlMFAbkH364kDBL3hoQlRu24e2zYtcAULNzwOVUK2eDxS6ZFxZdUgPmP+ka2OvVopP3bXb2yu4/U6IIuQasL8BFItIuqqPCCIsekcOFxEz0QMYFKUKNgAK67Jp7XrgiJbBnvzuEOR/IHpQS/apcTvalWbMb6VL40QWRyVyexg4WNfbY1oobNU64TZtbuUfTBWwQIDAQAB",
   "permissions": [
     "storage",
     "activeTab",
@@ -11,6 +12,7 @@
     "notifications",
     "alarms"
   ],
+  "host_permissions": ["https://joinapppass.com/*"],
   "background": {
     "service_worker": "background.js",
     "type": "module"

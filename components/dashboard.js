@@ -53,6 +53,12 @@ export const Dashboard = (() => {
       const el = document.querySelector(w.selector);
       if (el) el.style.display = w.enabled ? "" : "none";
     });
+    const sidebar = document.querySelector(".side-col");
+    if (sidebar) {
+      sidebar.hidden = Array.from(sidebar.children).every(
+        (widget) => widget.style.display === "none",
+      );
+    }
   }
 
   async function renderWidgetPanel(container) {

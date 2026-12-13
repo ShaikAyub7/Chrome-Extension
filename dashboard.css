@@ -330,3 +330,176 @@ html:has(.dashboard-body) {
     grid-template-columns: 1fr;
   }
 }
+
+/* Dashboard hierarchy and chart sizing */
+:root { --text-muted: #636d81; --bg-main: #f6f7fb; }
+:root[data-theme="dark"] { --text-muted: #a4adc2; --bg-main: #0e1119; color-scheme: dark; }
+.dash-shell { max-width: 1190px; padding: 0 32px 48px; }
+.dash-header { padding: 20px 0; margin: 0; border-bottom: 1px solid var(--border); }
+.dash-brand { font-weight: 650; }
+.dash-header-actions, .dash-live-pill { min-width: 0; }
+.dash-icon-btn { flex: none; }
+#dashLiveText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.overview-heading { display: flex; align-items: center; justify-content: space-between; margin: 23px 0 18px; gap: 8px; flex-wrap: wrap; }
+h1 { font-weight: 650; letter-spacing: -.035em; font-size: 2.65rem; }
+.dash-date { display: flex; gap: 8px; align-items: center; font-size: 1.35rem; color: var(--text-secondary); }
+.dash-shell section { gap: 18px; margin-bottom: 18px; }
+.dash-hero { grid-template-columns: minmax(310px, 32%) minmax(0,1fr); }
+.dash-hero > *, .dash-grid > *, .dash-kpi { min-width: 0; }
+.dash-card-label {
+  color: var(--text-primary);
+  text-transform: none;
+  letter-spacing: -.015em;
+  font-size: 1.6rem;
+  font-weight: 650;
+}
+.dash-card-head { width: 100%; min-height: 34px; margin: 0; }
+.dash-card-head .dash-card-label { margin: 0; }
+.dash-ring-card {
+  background: radial-gradient(ellipse at 50% 65%, var(--accent-light), transparent 80%), var(--bg-panel);
+  justify-content: space-between;
+}
+.dash-streak { margin: 0; font-weight: 600; color: var(--text-secondary); }
+.dash-streak i { color: var(--warning); }
+.dash-ring-time { font: 700 2.9rem var(--font); letter-spacing: -.045em; }
+.dash-ring-sub, .dash-insight, .period-summary, .dash-kpi-sub { font-size: 1.3rem; }
+.dash-insight { margin-top: 4px; }
+.dash-week-chart-wrap, .dash-hour-chart-wrap { position: relative; min-height: 0; height: 178px; flex: none; }
+.dash-hour-chart-wrap { height: 267px; }
+.period-summary { color: var(--text-secondary); margin: 2px 0 17px; }
+.dash-week-card .period-btn { font-size: 1.25rem; padding: 6px 14px; }
+.dash-kpi-row { grid-template-columns: repeat(3,minmax(0,1fr)) minmax(256px,1.18fr); }
+.dash-kpi { padding: 18px 20px; justify-content: space-between; }
+.dash-kpi .dash-card-label { display: flex; align-items: center; gap: 8px; font-size: 1.4rem; color: var(--text-secondary); }
+.dash-kpi i { color: var(--accent); font-size: 1.7rem; }
+.dash-kpi-val { font-size: 2.7rem; font-weight: 650; }
+.sound-btns, .sound-btn { border-radius: 9px; }
+.sound-btn { white-space: nowrap; padding: 6px 8px; font-size: 1.2rem; }
+.sound-btn[data-sound=brown] { flex: 2; }
+.sound-btn:not(.active):hover { background: var(--accent-light); }
+.dash-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.dash-site-row { padding: 9px 0; }
+.dash-site-time { font-family: inherit; text-align: right; min-width: 95px; color: var(--text-primary); }
+.dash-site-sessions { font-size: 1.2rem; }
+.share-track { height: 5px; width: 18%; background: var(--bar-bg); border-radius: 5px; }
+.share-track span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.dash-site-logo { width: 24px; height: 24px; }
+.dash-site-list { max-height: 272px; overflow: auto; padding-right: 8px; }
+#dashHeatmap { gap: 6px; }
+#dashHeatmap .heatmap-cell { height: 24px; border-radius: 5px; }
+#dashMilestones { grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); }
+#dashMilestones .milestone-chip { padding: 14px 6px; }
+#dashMilestones .milestone-title { font-size: 1.2rem; }
+@media(max-width:980px) {
+  .dash-kpi-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .share-track { display: none; }
+}
+@media(max-width:820px) {
+  .dash-shell { padding-inline: 16px; }
+  .dash-grid, .dash-hero { grid-template-columns: minmax(0,1fr); }
+  .dash-brand { flex: none; font-size: 1.5rem; }
+  .dash-header { flex-wrap: wrap; }
+}
+@media(max-width:580px) {
+  .dash-kpi-row { grid-template-columns: minmax(0,1fr); }
+  .dash-site-sessions { display: none; }
+  .dash-card, .dash-week-card, .dash-ring-card { padding: 14px; }
+  .dash-week-card .period-btn { padding: 5px 8px; }
+}
+
+/* Dashboard controls and daily metrics */
+.sound-trigger, #siteCategory {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 35px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font: 600 1.25rem var(--font);
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.sound-trigger { anchor-name: --sound; }
+.sound-trigger:hover, .sound-trigger:has(+ :popover-open), #siteCategory:hover { border-color: var(--accent); color: var(--accent); }
+.sound-card {
+  margin: auto;
+  padding: 18px;
+  width: min(295px, 95vw);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  box-shadow: 0 10px 36px var(--shadow-md);
+}
+@supports (top: anchor(bottom)) {
+  .sound-card {
+    position-anchor: --sound;
+    inset: auto;
+    top: calc(anchor(bottom) + 8px);
+    left: clamp(8px, anchor(left), 100vw - 310px);
+  }
+}
+.sound-card .sound-btns { margin: 12px 0; }
+.sound-card .dash-card-label { font-size: 1.4rem; }
+.dash-shell .dash-kpi-row {
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 0;
+  padding: 17px 0;
+  background: var(--bg-panel);
+  border-radius: 16px;
+  border: 1px solid var(--border);
+}
+.dash-kpi { padding: 0 22px; border: 0; border-radius: 0; box-shadow: none; background: none; gap: 1px; }
+.dash-kpi + .dash-kpi { border-left: 1px solid var(--border); }
+.dash-kpi .dash-card-label { font-size: 1.35rem; margin: 0; }
+.dash-kpi-val { font-size: 2.5rem; }
+.dash-kpi-sub { font-size: 1.2rem; }
+.dash-ring-wrap, #heroRing { width: 164px; height: 164px; }
+.dash-ring-time { font-size: 2.5rem; }
+#remainingTime { font-size: 1.4rem; font-weight: 600; }
+.dash-insight { font-weight: 500; font-size: 1.2rem; }
+.dash-grid .dash-card-head { margin-bottom: 10px; }
+.dash-card-head > span { color: var(--text-secondary); font-size: 1.25rem; }
+#siteCategory { height: 31px; background: var(--bg-card); }
+.dash-hour-chart-wrap { height: 177px; }
+#categoryTrack, #categoryTimes { display: flex; }
+#categoryTrack { height: 6px; margin: 18px 0 13px; background: var(--bar-bg); border-radius: 6px; overflow: hidden; }
+#categoryTimes { gap: 10px; justify-content: space-between; }
+#categoryTimes > div { font-size: 1.25rem; text-transform: capitalize; color: var(--text-secondary); }
+#categoryTimes strong { display: block; color: var(--text-primary); font-size: 1.55rem; padding: 3px 0 0 14px; font-weight: 600; }
+#categoryTimes > div::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+:is(#categoryTrack,#categoryTimes) .productive { --category: var(--success); }
+:is(#categoryTrack,#categoryTimes) .neutral { --category: var(--text-muted); }
+:is(#categoryTrack,#categoryTimes) .distracting { --category: var(--danger); }
+#categoryTrack span, #categoryTimes > div::before { background: var(--category); }
+#weekdayLabels { display: grid; grid-template-columns: repeat(7,1fr); text-align: center; color: var(--text-secondary); font-size: 1.2rem; gap: 6px; margin-bottom: 8px; }
+#dashHeatmap .heatmap-cell {
+  height: 36px;
+  display: grid;
+  place-items: center;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+#dashHeatmap :is(.s3,.s4) { color: white; }
+[data-theme=dark] #dashHeatmap .s4 { color: #101222; }
+#dashMilestones { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#dashMilestones .milestone-chip { padding: 10px; opacity: 1; gap: 10px; }
+#dashMilestones .milestone-chip:not(.earned) { color: var(--text-secondary); }
+#dashMilestones i { font-size: 1.8rem; }
+#dashMilestones small { display: block; font-size: 1.1rem; color: var(--text-secondary); font-weight: 400; margin-top: 2px; }
+@media(max-width:850px) {
+  .dash-shell .dash-kpi-row { grid-template-columns: 1fr 1fr; row-gap: 20px; }
+  .dash-kpi:nth-child(3) { border: 0; }
+  .dash-header { flex-wrap: wrap; }
+  .dash-header-actions { flex-wrap: wrap; }
+}
+@media(max-width:500px) {
+  .dash-kpi { padding-inline: 10px; }
+  .dash-kpi .dash-card-label, #categoryTimes > div { font-size: 1.1rem; }
+  .dash-kpi-val { font-size: 2rem; }
+  #dashMilestones { grid-template-columns: minmax(0,1fr); }
+  .dash-header-actions { gap: 6px; }
+  .dash-live-pill { order: 1; flex-basis: 100%; }
+}

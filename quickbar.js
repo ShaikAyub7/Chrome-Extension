@@ -56,7 +56,6 @@
     trends: "analytics",
     analytics: "analytics",
     focus: "focus",
-    chat: "chat",
     settings: "settings",
   };
 
@@ -107,11 +106,15 @@
         run: () => window.dispatchEvent(new CustomEvent("ttt:open-notifications")),
       };
     }
-    if (verb === "dev" || verb === "broadcast") {
-      return {
-        text: "Open <b>Developer Broadcast</b>",
-        run: () => window.dispatchEvent(new CustomEvent("ttt:open-dev-broadcast")),
-      };
+    if (verb === "navbar") {
+      const style = (rest[0] || "").toLowerCase();
+      if (style === "modern" || style === "classic") {
+        return {
+          text: `Switch navbar to <b>${style}</b>`,
+          run: () => set({ navbarStyle: style }).then(() => toast(`Navbar: ${style}`)),
+        };
+      }
+      return { error: "navbar modern · classic" };
     }
     if (verb === "dashboard" || verb === "dash") {
       return {
@@ -317,7 +320,6 @@
   }
   function close() {
     if (overlay.contains(document.activeElement)) {
-      $("#cmdTrigger")?.focus({ preventScroll: true });
     }
     overlay.inert = true;
     overlay.classList.add("hidden");
@@ -398,7 +400,6 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    $("#cmdTrigger")?.addEventListener("click", open);
     overlay?.addEventListener("mousedown", (e) => {
       if (e.target === overlay) close();
     });

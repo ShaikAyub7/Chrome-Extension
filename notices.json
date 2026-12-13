@@ -2,16 +2,15 @@
   "feedVersion": 1,
   "messages": [
     {
-      "id": "dev_welcome_5_2_0",
+      "id": "release_5_4_0",
       "category": "update",
-      "title": "Welcome to Tab Time Tracker v5.2.0",
-      "body": "Floating modern navbar, Updates & Notices center, 24h timeline, copy summary, and break reminders are now live.",
+      "title": "Simpler Tab Time Tracker",
+      "body": "A cleaner layout, bug fixes, and advanced options tucked away.",
       "details": [
-        "Floating Modern Navbar: frosted glass dock floats cleanly over content.",
-        "Updates & Notices: check here for new releases, developer announcements, and limit alerts.",
-        "24-Hour Timeline & Copy Summary: available right on the Today tab."
+        "Settings shows the essentials first; open Advanced settings for the rest.",
+        "Community chat and developer tools were removed."
       ],
-      "date": "2026-12-05"
+      "date": "2026-12-13"
     }
   ]
 }

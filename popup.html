@@ -36,15 +36,6 @@
                 <i aria-hidden="true" class="lucide-icon lucide-crosshair"></i>
                 <span class="tab-label">Focus</span>
               </button>
-              <template id="communityTabTemplate">
-              <button class="tab-btn" data-tab="chat" aria-label="Community" title="Community">
-                <span class="chat-tab-icon" aria-hidden="true">
-                  <i class="lucide-icon lucide-users"></i>
-                  <span class="notif-badge chat-unread-badge hidden" id="chatUnreadBadge"></span>
-                </span>
-                <span class="tab-label">Community</span>
-              </button>
-              </template>
               <button class="tab-btn" data-tab="settings" aria-label="Settings" title="Settings">
                 <i aria-hidden="true" class="lucide-icon lucide-settings"></i>
                 <span class="tab-label">Settings</span>
@@ -64,10 +55,22 @@
             </div>
           </header>
 
+          <button
+            type="button"
+            class="menu-toggle"
+            id="menuToggle"
+            aria-controls="popupMenu"
+            aria-expanded="true"
+            aria-label="Close menu"
+            title="Close menu"
+          >
+            <i aria-hidden="true" class="lucide-icon lucide-x"></i>
+          </button>
         </div>
 
         <main class="stage">
           <header class="topbar">
+            <h1 id="sectionTitle" class="hidden"></h1>
             <div class="date-nav">
               <button id="prevDay" class="icon-btn" title="Previous day">
                 <i aria-hidden="true" class="lucide-icon lucide-chevron-left"></i>
@@ -82,6 +85,12 @@
               <span id="selectedDate" class="hidden"></span>
             </div>
 
+            <div class="hero-side">
+              <span id="streakBadge" class="streak-badge">
+                <i aria-hidden="true" class="lucide-icon lucide-flame"></i> 0 day streak
+              </span>
+              <span id="goalStatus" class="goal-status"></span>
+            </div>
             <button
               id="livePill"
               class="live-pill"
@@ -92,16 +101,6 @@
             </button>
 
             <div class="topbar-right">
-              <button
-                id="cmdTrigger"
-                class="cmd-trigger"
-                title="Quick command (/)"
-                aria-label="Quick command"
-              >
-                <i aria-hidden="true" class="lucide-icon lucide-terminal"></i>
-                <span>Quick command…</span>
-                <kbd>/</kbd>
-              </button>
               <button
                 id="notifBtn"
                 class="notif-trigger"
@@ -120,6 +119,7 @@
 
               <section class="hero">
                 <div class="hero-main">
+                  <div class="total-day-heading">Browsing time</div>
                   <div class="totalTimeDisplay"></div>
                   <div class="hero-meta-row">
                     <span class="limit-text">
@@ -128,27 +128,11 @@
                     <span class="hero-sep">·</span>
                     <span class="remaining-text" id="remainingDisplay"></span>
                   </div>
-                  <div
-                    class="hero-mix"
-                    id="heroMix"
-                    title="Today's productivity mix"
-                  >
-                    <div
-                      class="mix-seg productive"
-                      id="mixProd"
-                      style="width: 0%"
-                    ></div>
-                    <div
-                      class="mix-seg neutral"
-                      id="mixNeut"
-                      style="width: 100%"
-                    ></div>
-                    <div
-                      class="mix-seg distracting"
-                      id="mixDist"
-                      style="width: 0%"
-                    ></div>
-                  </div>
+                  <div class="limit-track"><div id="limitProgress"></div></div>
+                </div>
+
+                <div class="hourly-overview">
+                  <div class="card-label">Hourly activity <span id="hourlyPeak"></span></div>
                   <div class="day-timeline-wrap" id="dayTimelineWrap" title="24-hour activity rhythm">
                     <div class="day-timeline" id="dayTimeline"></div>
                     <div class="day-timeline-axis">
@@ -157,27 +141,6 @@
                   </div>
                 </div>
 
-                <div class="hero-side">
-                  <span id="streakBadge" class="streak-badge">
-                    <i aria-hidden="true" class="lucide-icon lucide-flame"></i> 0 day streak
-                  </span>
-                  <span id="goalStatus" class="goal-status"></span>
-                </div>
-
-                <div class="hero-ring">
-                  <svg viewBox="0 0 36 36" class="circular-chart">
-                    <path
-                      class="circle-bg"
-                      d="M18 2.0845 a15.9155 15.9155 0 0 1 0 31.831 a15.9155 15.9155 0 0 1 0 -31.831"
-                    />
-                    <path
-                      class="circle"
-                      stroke-dasharray="0,100"
-                      d="M18 2.0845 a15.9155 15.9155 0 0 1 0 31.831 a15.9155 15.9155 0 0 1 0 -31.831"
-                    />
-                    <text x="18" y="20.6" class="percentage-text">0%</text>
-                  </svg>
-                </div>
               </section>
 
               <div class="summary-grid">
@@ -230,11 +193,20 @@
                     />
                   </div>
                   <div id="tabUrls"></div>
+                  <div class="mix-labels" id="heroMix">
+                    <span>Productive <b id="mixProd"></b></span>
+                    <span>Neutral <b id="mixNeut"></b></span>
+                    <span>Distracting <b id="mixDist"></b></span>
+                  </div>
                 </section>
 
                 <section class="side-col">
                   <div class="panel graph-container">
-                    <canvas id="myChart"></canvas>
+                    <div class="card-label">Time by site</div>
+                    <div class="breakdown">
+                      <div class="chart-frame"><canvas id="myChart"></canvas></div>
+                      <div id="siteLegend"></div>
+                    </div>
                   </div>
 
                   <div class="panel quick-stats-card">
@@ -272,96 +244,47 @@
             </div>
 
             <div id="tab-analytics" class="tab-panel hidden">
-              <div class="trends-top">
+              <section class="panel trend-summary">
+                <div class="trends-top">
+                  <div class="trend-range"><i aria-hidden="true" class="lucide-icon lucide-calendar-days"></i> <span id="trendRange"></span></div>
                 <div class="period-row">
-                  <button class="period-btn active" data-period="7" aria-pressed="true">
+                  <button class="period-btn active" data-period="7">
                     7 days
                   </button>
-                  <button class="period-btn" data-period="30" aria-pressed="false">30 days</button>
-                  <button type="button" class="period-btn" data-period="90" aria-pressed="false">
-                    90 days
-                    <i class="lucide-icon lucide-lock" id="appPassLock" aria-hidden="true"></i>
-                  </button>
+                  <button class="period-btn" data-period="30">30 days</button>
                 </div>
-                <div class="trends-delta" id="trendsDelta"></div>
-              </div>
-
-              <section class="panel app-pass-panel" aria-labelledby="appPassTitle">
-                <h2 id="appPassTitle" class="card-label">App Pass</h2>
-                <p class="app-pass-benefits">Unlock 90-day trends, site insights, productivity reports, and recurring site blocking.</p>
-                <p id="appPassStatus" class="app-pass-status" role="status"></p>
-                <div class="app-pass-actions">
-                  <button type="button" class="btn-primary btn-sm" id="appPassActivate">Activate App Pass</button>
-                  <button type="button" class="btn-secondary btn-sm hidden" id="appPassManage">Manage subscription</button>
-                  <button type="button" class="btn-secondary btn-sm" id="appPassRefresh">Check access</button>
-                  <button type="button" class="btn-primary btn-sm hidden" id="appPassReport">Download productivity CSV</button>
+                </div>
+                <div class="kpi-strip">
+                  <div class="kpi-card"><span>Total time</span><strong id="kpiTotal"></strong></div>
+                  <div class="kpi-card"><span>Avg per active day</span><strong id="kpiAvg"></strong></div>
+                  <div class="kpi-card"><span>Active days</span><strong id="kpiDays"></strong></div>
+                  <div class="kpi-card"><span>Peak hour</span><strong id="kpiPeak"></strong></div>
                 </div>
               </section>
-
-              <section class="panel app-pass-panel hidden" id="appPassSiteInsights" aria-labelledby="siteInsightsTitle">
-                <h2 class="card-label" id="siteInsightsTitle">Site insights</h2>
-                <p class="card-hint">Compare a site's last 90 days with the previous 90.</p>
-                <label class="schedule-row" for="siteInsightsDomain">
-                  Website
-                  <select class="text-input" id="siteInsightsDomain"></select>
-                </label>
-                <p class="app-pass-status" id="siteInsightsStatus" role="status"></p>
-                <canvas id="siteInsightsChart" aria-label="Weekly time on this site" role="img" style="max-height: 130px"></canvas>
-              </section>
-
-              <div class="kpi-strip">
-                <div class="kpi-card">
-                  <span class="kpi-label">Total</span>
-                  <span class="kpi-val" id="kpiTotal">0h</span>
-                </div>
-                <div class="kpi-card">
-                  <span class="kpi-label">Daily avg</span>
-                  <span class="kpi-val" id="kpiAvg">0h</span>
-                </div>
-                <div class="kpi-card">
-                  <span class="kpi-label">Focus sessions</span>
-                  <span class="kpi-val" id="kpiFocus">0</span>
-                </div>
-                <div class="kpi-card">
-                  <span class="kpi-label" id="peakHourLabel">Peak hour</span>
-                  <span class="kpi-val" id="kpiPeak">—</span>
-                </div>
+              <div class="analytics-grid trend-plots">
+                <section class="panel">
+                  <div class="card-label">Daily usage <span class="trends-delta" id="trendsDelta"></span></div>
+                  <div class="trend-chart"><canvas id="analyticsChart"></canvas></div>
+                </section>
+                <section class="panel">
+                  <div class="card-label">Hourly activity</div>
+                  <div class="trend-chart"><canvas id="hourlyChart"></canvas></div>
+                </section>
               </div>
-
-              <div class="analytics-grid">
-                <div class="panel">
-                  <div class="card-label">Daily usage</div>
-                  <canvas
-                    id="analyticsChart"
-                    style="max-height: 155px"
-                  ></canvas>
-                </div>
-                <div class="panel">
-                  <div class="card-label" id="hourlyChartLabel">24-hour rhythm</div>
-                  <canvas id="hourlyChart" style="max-height: 155px"></canvas>
-                </div>
-              </div>
-
-              <div class="analytics-grid">
-                <div class="panel">
-                  <div class="card-label">Most used</div>
+              <div class="analytics-grid trend-details">
+                <section class="panel">
+                  <div class="card-label">Top sites</div>
                   <div id="leaderboard"></div>
-                </div>
-                <div class="panel">
-                  <div class="card-label">Productivity</div>
-                  <div class="prod-row">
-                    <div class="prod-score-box">
-                      <div class="prod-score-num" id="prodScore">-</div>
-                      <div class="prod-score-label">score</div>
-                    </div>
-                    <div class="prod-bars" id="prodBars"></div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="panel">
-                <div class="card-label">Milestones</div>
-                <div class="milestone-row" id="milestoneRow"></div>
+                </section>
+                <section class="panel">
+                  <div class="card-label">Time breakdown <span id="prodScore"></span></div>
+                  <div class="prod-bars" id="prodBars"></div>
+                  <details class="trend-awards">
+                    <summary><i aria-hidden="true" class="lucide-icon lucide-trophy"></i> Milestones <span id="awardCount"></span></summary>
+                    <div id="kpiFocus"></div>
+                    <div class="milestone-row" id="milestoneRow"></div>
+                  </details>
+                </section>
               </div>
             </div>
 
@@ -369,13 +292,12 @@
               <div class="focus-grid">
                 <div class="panel pomo-panel">
                   <div class="pomo-head">
-                    <div class="card-label" style="margin: 0">Pomodoro</div>
-                    <span class="pomo-done-pill" id="pomoDonePill">
-                      <i aria-hidden="true" class="lucide-icon lucide-check"></i> 0 today
-                    </span>
+                    <div class="card-label" style="margin: 0"><i aria-hidden="true" class="lucide-icon lucide-timer"></i> Focus timer</div>
+                    <span id="pomoStatus" class="pomo-status" role="status">Ready to focus</span>
                   </div>
                   <div class="pomodoro-box">
                     <div class="pomo-ring-wrap">
+                      <div class="timer-ticks"></div>
                       <svg viewBox="0 0 100 100" class="pomo-svg">
                         <circle cx="50" cy="50" r="44" class="pomo-ring-bg" />
                         <circle
@@ -387,6 +309,7 @@
                         />
                       </svg>
                       <div class="pomo-timer" id="pomoTimer">25:00</div>
+                      <span id="pomoFinish"></span>
                     </div>
                     <div class="pomo-preset-row">
                       <button class="pomo-preset" data-min="15">15m</button>
@@ -404,244 +327,154 @@
                         <i aria-hidden="true" class="lucide-icon lucide-undo-2"></i> Reset
                       </button>
                     </div>
-                    <div class="pomo-status" id="pomoStatus">
-                      Ready to focus
+                    <div class="focus-today">
+                      <div><strong id="pomoDonePill">0</strong>Sessions today</div>
+                      <div><strong id="pomoMinutes">0m</strong>Focused today</div>
                     </div>
                   </div>
 
-                  <div class="card-label gap-top">Block during focus</div>
-                  <div class="input-row">
-                    <input
-                      type="text"
-                      id="blockSiteInput"
-                      placeholder="e.g. youtube.com"
-                      class="text-input"
-                    />
-                    <button class="btn-add" id="addBlockSite" title="Add">
-                      <i aria-hidden="true" class="lucide-icon lucide-plus"></i>
-                    </button>
-                  </div>
-                  <div id="blockQuickSuggest" class="quick-suggest-row"></div>
-                  <ul class="tag-list" id="blockSiteList"></ul>
-
-                  <div class="card-label gap-top">Recurring site blocking</div>
-                  <p class="card-hint">Automatically block your focus list on the days and hours you choose.</p>
-                  <button type="button" class="btn-secondary btn-sm" id="weeklyBlockUnlock">View App Pass</button>
-                  <form class="schedule-box hidden" id="weeklyBlockForm">
-                    <label class="schedule-row">
-                      Enable weekly blocking
-                      <input type="checkbox" id="weeklyBlockEnabled" />
-                    </label>
-                    <fieldset class="weekly-block-days">
-                      <legend>Start days</legend>
-                      <label><input type="checkbox" name="weeklyBlockDay" value="1" /> Mon</label>
-                      <label><input type="checkbox" name="weeklyBlockDay" value="2" /> Tue</label>
-                      <label><input type="checkbox" name="weeklyBlockDay" value="3" /> Wed</label>
-                      <label><input type="checkbox" name="weeklyBlockDay" value="4" /> Thu</label>
-                      <label><input type="checkbox" name="weeklyBlockDay" value="5" /> Fri</label>
-                      <label><input type="checkbox" name="weeklyBlockDay" value="6" /> Sat</label>
-                      <label><input type="checkbox" name="weeklyBlockDay" value="0" /> Sun</label>
-                    </fieldset>
-                    <label class="schedule-row" for="weeklyBlockStart">
-                      Start time
-                      <input type="time" class="text-input time-input" id="weeklyBlockStart" required />
-                    </label>
-                    <label class="schedule-row" for="weeklyBlockEnd">
-                      End time
-                      <input type="time" class="text-input time-input" id="weeklyBlockEnd" required />
-                    </label>
-                    <button class="btn-primary btn-sm" type="submit">Save weekly block</button>
-                    <p class="app-pass-status" id="weeklyBlockStatus" role="status"></p>
-                  </form>
                 </div>
-
-                <div class="panel">
-                  <div class="card-label">Per-site limits</div>
-                  <p class="card-hint">
-                    Get notified or auto-block when a site hits its daily cap
-                  </p>
-                  <div class="input-row">
-                    <input
-                      type="text"
-                      id="siteLimitDomain"
-                      placeholder="domain.com"
-                      class="text-input"
-                      style="flex: 2"
-                    />
-                    <input
-                      type="number"
-                      id="siteLimitMin"
-                      placeholder="min"
-                      class="text-input num-input"
-                      min="1"
-                      max="480"
-                    />
-                    <button class="btn-add" id="addSiteLimit" title="Add">
-                      <i aria-hidden="true" class="lucide-icon lucide-plus"></i>
-                    </button>
-                  </div>
-                  <ul class="site-limit-list" id="siteLimitList"></ul>
-
-                  <div class="schedule-row" style="margin-top: 10px">
-                    <label
-                      for="strictLimitToggle"
-                      title="Redirect to Focus Shield when a per-site cap is hit"
-                    >
-                      Strict limit blocking
-                    </label>
-                    <label class="switch">
-                      <input type="checkbox" id="strictLimitToggle" />
-                      <span class="slider"></span>
-                    </label>
+                <div class="focus-tools">
+                  <div class="panel">
+                    <div class="card-label"><i aria-hidden="true" class="lucide-icon lucide-shield-ban"></i> Block during focus</div>
+                    <p class="card-hint">These sites stay blocked while the timer runs.</p>
+                    <div class="input-row">
+                      <input
+                        type="text"
+                        id="blockSiteInput" aria-label="Site to block during focus"
+                        placeholder="e.g. youtube.com"
+                        class="text-input"
+                      />
+                      <button class="btn-add" id="addBlockSite" title="Add">
+                        <i aria-hidden="true" class="lucide-icon lucide-plus"></i>
+                      </button>
+                    </div>
+                    <div id="blockQuickSuggest" class="quick-suggest-row"></div>
+                    <ul class="tag-list" id="blockSiteList"></ul>
                   </div>
 
-                  <div class="card-label gap-top">Work hours</div>
-                  <p class="card-hint">A stricter daily limit while you work</p>
-                  <div class="schedule-box">
-                    <div class="schedule-row">
-                      <label>Limit during work</label>
+                  <div class="panel">
+                    <div class="card-label"><i aria-hidden="true" class="lucide-icon lucide-clock-alert"></i> Daily site limits</div>
+                    <p class="card-hint">
+                      Get an alert when a site reaches its limit.
+                    </p>
+                    <div class="input-row">
+                      <input
+                        type="text"
+                        id="siteLimitDomain" aria-label="Site to limit"
+                        placeholder="domain.com"
+                        class="text-input"
+                        style="flex: 2"
+                      />
                       <input
                         type="number"
-                        id="workLimitHours"
-                        placeholder="hrs"
+                        id="siteLimitMin" aria-label="Daily limit in minutes"
+                        placeholder="min"
                         class="text-input num-input"
                         min="1"
-                        max="12"
+                        max="480"
                       />
+                      <button class="btn-add" id="addSiteLimit" title="Add">
+                        <i aria-hidden="true" class="lucide-icon lucide-plus"></i>
+                      </button>
                     </div>
-                    <div class="schedule-row">
-                      <label>Start</label>
-                      <input
-                        type="time"
-                        id="workStart"
-                        class="text-input time-input"
-                        value="09:00"
-                      />
-                    </div>
-                    <div class="schedule-row">
-                      <label>End</label>
-                      <input
-                        type="time"
-                        id="workEnd"
-                        class="text-input time-input"
-                        value="17:00"
-                      />
-                    </div>
-                    <button class="btn-primary block" id="saveSchedule">
-                      <i aria-hidden="true" class="lucide-icon lucide-save"></i> Save schedule
-                    </button>
-                    <div class="schedule-status" id="scheduleStatus"></div>
-                  </div>
+                    <ul class="site-limit-list" id="siteLimitList"></ul>
 
-                  <div class="card-label gap-top">Cursor alert</div>
-                  <p class="card-hint">
-                    Your cursor glows red and blinks faster as a limit gets
-                    close.
-                  </p>
-                  <div class="schedule-row">
-                    <label for="cursorAlertToggle">Enable cursor alert</label>
-                    <label class="switch">
-                      <input type="checkbox" id="cursorAlertToggle" checked />
-                      <span class="slider"></span>
-                    </label>
-                  </div>
+                    <div class="schedule-row" style="margin-top: 10px">
+                      <label
+                        for="strictLimitToggle"
+                        title="Redirect to Focus Shield when a per-site cap is hit"
+                      >
+                        Block sites at the limit
+                      </label>
+                      <label class="switch">
+                        <input type="checkbox" id="strictLimitToggle" />
+                        <span class="slider"></span>
+                      </label>
+                    </div>
 
-                  <div class="card-label gap-top">Break reminder</div>
-                  <p class="card-hint">
-                    Gentle eye-rest &amp; posture notice during active browsing
-                  </p>
-                  <div class="schedule-row">
-                    <label for="breakReminderSelect">Remind every</label>
-                    <select id="breakReminderSelect" class="label-select">
-                      <option value="0">Off</option>
-                      <option value="30">30 min</option>
-                      <option value="45">45 min</option>
-                      <option value="60">60 min</option>
-                    </select>
                   </div>
+                  <details class="panel tool-drawer">
+                    <summary><i aria-hidden="true" class="lucide-icon lucide-calendar-clock"></i> Work hours</summary>
+                    <p class="card-hint">A stricter daily limit while you work</p>
+                    <div class="schedule-box">
+                      <div class="schedule-row">
+                        <label>Limit during work</label>
+                        <input
+                          type="number"
+                          id="workLimitHours"
+                          placeholder="hrs"
+                          class="text-input num-input"
+                          min="1"
+                          max="12"
+                        />
+                      </div>
+                      <div class="schedule-row">
+                        <label>Start</label>
+                        <input
+                          type="time"
+                          id="workStart"
+                          class="text-input time-input"
+                          value="09:00"
+                        />
+                      </div>
+                      <div class="schedule-row">
+                        <label>End</label>
+                        <input
+                          type="time"
+                          id="workEnd"
+                          class="text-input time-input"
+                          value="17:00"
+                        />
+                      </div>
+                      <button class="btn-primary block" id="saveSchedule">
+                        <i aria-hidden="true" class="lucide-icon lucide-save"></i> Save schedule
+                      </button>
+                      <div class="schedule-status" id="scheduleStatus"></div>
+                    </div>
+
+                  </details>
+                  <details class="panel tool-drawer">
+                    <summary><i aria-hidden="true" class="lucide-icon lucide-bell"></i> Alerts &amp; breaks</summary>
+                    <p class="card-hint">
+                      Your cursor flashes red near a time limit.
+                    </p>
+                    <div class="schedule-row">
+                      <label for="cursorAlertToggle">Cursor alert</label>
+                      <label class="switch">
+                        <input type="checkbox" id="cursorAlertToggle" checked />
+                        <span class="slider"></span>
+                      </label>
+                    </div>
+
+                    <div class="card-label gap-top">Break reminder</div>
+                    <p class="card-hint">
+                      Gentle eye-rest &amp; posture notice during active browsing
+                    </p>
+                    <div class="schedule-row">
+                      <label for="breakReminderSelect">Remind every</label>
+                      <select id="breakReminderSelect" class="label-select">
+                        <option value="0">Off</option>
+                        <option value="30">30 min</option>
+                        <option value="45">45 min</option>
+                        <option value="60">60 min</option>
+                      </select>
+                    </div>
+                  </details>
                 </div>
               </div>
             </div>
 
-            <template id="communityPanelTemplate">
-            <div id="tab-chat" class="tab-panel hidden">
-              <section class="panel chat-shell" aria-labelledby="communityTitle">
-                <div class="community-heading">
-                  <h2 id="communityTitle">Community</h2>
-                  <button type="button" class="btn-secondary btn-sm" id="communitySettingsBtn" aria-expanded="false" aria-controls="communitySettings">Member settings</button>
-                </div>
-                <div class="community-settings hidden" id="communitySettings">
-                  <p>Posts are public. Use a nickname and keep personal details private. Be respectful, stay on topic, and avoid spam.</p>
-                  <div class="chat-nick-wrap">
-                    <input type="text" id="chatNickInput" class="text-input compact-input" maxlength="24" placeholder="Nickname" aria-label="Community nickname" />
-                    <button type="button" class="btn-secondary btn-sm" id="chatSaveNick">Save nickname</button>
-                  </div>
-                  <div id="communityMuted" class="community-muted"></div>
-                </div>
-                <div class="chat-head">
-                  <div class="chat-rooms" id="chatRooms" role="group" aria-label="Community channels">
-                    <button type="button" class="chat-room-btn active" data-room="general" aria-pressed="true">#general</button>
-                    <button type="button" class="chat-room-btn" data-room="focus" aria-pressed="false">#focus</button>
-                    <button type="button" class="chat-room-btn" data-room="tips" aria-pressed="false">#tips</button>
-                  </div>
-                  <div class="community-tools">
-                    <input type="search" id="communitySearch" class="text-input compact-input" placeholder="Search recent posts" aria-label="Search recent posts in this channel" />
-                    <button type="button" class="btn-secondary btn-sm hidden" id="communityReportsBtn" aria-pressed="false">Reports</button>
-                    <button type="button" class="btn-danger btn-sm hidden" id="chatClearBtn" title="Clear channel posts (Developer)">
-                      <i aria-hidden="true" class="lucide-icon lucide-trash"></i> Clear
-                    </button>
-                  </div>
-                </div>
-                <p class="community-description" id="communityDescription">Introduce yourself or ask about Tab Time Tracker.</p>
-                <div class="community-checkin hidden" id="communityCheckin">
-                  <div><strong>Daily focus check-in</strong><p>What are you working on today?</p></div>
-                  <button type="button" class="btn-secondary btn-sm" id="communityCheckinBtn">Check in</button>
-                </div>
-                <div class="chat-status-row">
-                  <div class="chat-status" id="chatStatus" role="status">Connecting…</div>
-                  <span class="chat-online unavailable" id="chatOnlineCount" role="status">Checking who’s online…</span>
-                </div>
-                <div class="chat-messages" id="chatMessages" role="region" aria-label="Community posts"></div>
-                <form id="communityCompose">
-                  <div class="community-context hidden" id="communityContext">
-                    <span id="communityContextLabel"></span>
-                    <button type="button" class="btn-secondary btn-sm" id="communityCancel">Cancel</button>
-                  </div>
-                  <div class="chat-compose">
-                    <input type="text" id="chatInput" class="text-input" maxlength="500" placeholder="Write a public post…" aria-label="Public post" required />
-                    <button type="submit" class="btn-primary" id="chatSendBtn">
-                      <i aria-hidden="true" class="lucide-icon lucide-send"></i> Post
-                    </button>
-                  </div>
-                  <label class="community-share"><input type="checkbox" id="communityShareFocus" /> Include today’s focus minutes</label>
-                </form>
-                <dialog class="community-dialog" id="communityReportDialog" aria-labelledby="communityReportTitle">
-                  <form id="communityReportForm">
-                    <h3 id="communityReportTitle">Report post</h3>
-                    <label for="communityReportReason">Reason</label>
-                    <select class="text-input" id="communityReportReason" required>
-                      <option value="">Choose a reason</option>
-                      <option value="spam">Spam</option>
-                      <option value="harassment">Harassment</option>
-                      <option value="personal_info">Personal information</option>
-                      <option value="other">Other guideline violation</option>
-                    </select>
-                    <div class="chat-status error" id="communityReportError" role="alert"></div>
-                    <div class="community-dialog-actions">
-                      <button type="button" class="btn-secondary btn-sm" id="communityReportCancel">Cancel</button>
-                      <button type="submit" class="btn-primary btn-sm" id="communityReportSubmit">Submit report</button>
-                    </div>
-                  </form>
-                </dialog>
-              </section>
-            </div>
-
-            </template>
-
             <div id="tab-settings" class="tab-panel hidden">
-              <div class="settings-grid">
+              <nav class="preferences" aria-label="Settings sections">
+                <button data-page="general" aria-pressed="true"><i aria-hidden="true" class="lucide-icon lucide-sliders-horizontal"></i> General</button>
+                <button data-page="sites" aria-pressed="false"><i aria-hidden="true" class="lucide-icon lucide-globe"></i> Sites</button>
+                <button data-page="widgets" aria-pressed="false"><i aria-hidden="true" class="lucide-icon lucide-layout-grid"></i> Widgets</button>
+                <button data-page="backup" aria-pressed="false"><i aria-hidden="true" class="lucide-icon lucide-database"></i> Data &amp; sync</button>
+              </nav>
+              <div id="general" class="settings-grid preferences-page">
                 <div class="panel">
-                  <div class="card-label">Daily limit</div>
+                  <div class="card-label"><i aria-hidden="true" class="lucide-icon lucide-target"></i> Daily limit</div>
                   <div class="limit-readout">
                     <span id="dailyLimitValue" class="slider-value">6h</span>
                     <span class="streak-display">
@@ -667,7 +500,7 @@
                 </div>
 
                 <div class="panel">
-                  <div class="card-label">Appearance</div>
+                  <div class="card-label"><i aria-hidden="true" class="lucide-icon lucide-palette"></i> Appearance</div>
                   <div class="theme-seg" id="themeSeg">
                     <button class="theme-seg-btn" data-theme="light">
                       <i aria-hidden="true" class="lucide-icon lucide-sun"></i> Light
@@ -679,11 +512,12 @@
                       <i aria-hidden="true" class="lucide-icon lucide-contrast"></i> Auto
                     </button>
                   </div>
+                  <div class="accent-caption">Accent color</div>
                   <div class="accent-row" id="accentSwatches"></div>
                 </div>
 
-                <div class="panel">
-                  <div class="card-label">Tracking &amp; badge</div>
+                <div class="panel full-width tracking-options">
+                  <div class="card-label"><i aria-hidden="true" class="lucide-icon lucide-settings-2"></i> Tracking &amp; badge</div>
                   <div class="schedule-row">
                     <label for="badgeModeSelect">Toolbar badge</label>
                     <select id="badgeModeSelect" class="label-select">
@@ -708,8 +542,10 @@
                   </div>
                 </div>
 
+              </div>
+              <div id="sites" class="settings-grid preferences-page hidden">
                 <div class="panel">
-                  <div class="card-label">Ignore list</div>
+                  <div class="card-label"><i aria-hidden="true" class="lucide-icon lucide-eye-off"></i> Ignore list</div>
                   <p class="card-hint">These sites are never tracked</p>
                   <div class="input-row">
                     <input
@@ -727,13 +563,22 @@
                 </div>
 
                 <div class="panel">
-                  <div class="card-label">Site labels</div>
+                  <div class="card-label"><i aria-hidden="true" class="lucide-icon lucide-list"></i> Site labels</div>
                   <p class="card-hint">Used for your productivity score</p>
                   <div id="siteLabels" class="site-labels-list"></div>
                 </div>
 
+              </div>
+              <div id="widgets" class="preferences-page hidden">
                 <div class="panel">
-                  <div class="card-label">Your data</div>
+                  <div class="card-label"><i aria-hidden="true" class="lucide-icon lucide-layout-grid"></i> Today widgets</div>
+                  <div id="widgetPanel"></div>
+                </div>
+
+              </div>
+              <div id="backup" class="preferences-page hidden">
+                <div class="panel full-width data-panel">
+                  <div class="card-label"><i aria-hidden="true" class="lucide-icon lucide-database"></i> Your data</div>
                   <p class="card-hint">
                     Everything stays locally on your device
                   </p>
@@ -750,13 +595,8 @@
                   </button>
                 </div>
 
-                <div class="panel full-width">
-                  <div class="card-label">Today widgets</div>
-                  <div id="widgetPanel"></div>
-                </div>
-
-                <div class="panel full-width">
-                  <div class="card-label">Sync, presets &amp; backups</div>
+                <div class="panel">
+                  <div class="card-label"><i aria-hidden="true" class="lucide-icon lucide-cloud"></i> Sync, presets &amp; backups</div>
                   <div id="syncPanel"></div>
                 </div>
 
@@ -803,52 +643,7 @@
             </button>
           </div>
         </div>
-        <div class="notif-filters" id="notifFilters" role="tablist" aria-label="Filter notifications">
-          <button type="button" class="notif-filter-btn active" data-filter="all">All</button>
-          <button type="button" class="notif-filter-btn" data-filter="update">Updates</button>
-          <button type="button" class="notif-filter-btn" data-filter="notice">Notices</button>
-          <button type="button" class="notif-filter-btn" data-filter="alert">Alerts</button>
-        </div>
         <div class="notif-list" id="notifList"></div>
-      </div>
-    </div>
-
-    <div class="dev-overlay hidden" id="devOverlay" inert>
-      <div class="dev-modal" role="dialog" aria-label="Developer Broadcast">
-        <div class="notif-head">
-          <div class="notif-head-title">
-            <i aria-hidden="true" class="lucide-icon lucide-send"></i>
-            <span>Developer Broadcast</span>
-          </div>
-          <button type="button" class="icon-btn" id="devClose" title="Close" aria-label="Close developer broadcast">
-            <i aria-hidden="true" class="lucide-icon lucide-x"></i>
-          </button>
-        </div>
-        <div class="dev-form">
-          <div class="schedule-row">
-            <label for="devMsgCat">Category</label>
-            <select id="devMsgCat" class="label-select">
-              <option value="update">Update</option>
-              <option value="notice">Notice</option>
-              <option value="alert">Alert</option>
-            </select>
-          </div>
-          <input type="text" id="devMsgTitle" class="text-input" placeholder="Message title (e.g. v5.2.1 Hotfix)" />
-          <textarea id="devMsgBody" class="text-input dev-textarea" rows="2" placeholder="Short summary shown in notification card"></textarea>
-          <textarea id="devMsgDetails" class="text-input dev-textarea" rows="3" placeholder="Optional details (one bullet per line)"></textarea>
-          <input type="url" id="devFeedUrlInput" class="text-input" placeholder="Optional remote notices.json URL (CORS enabled)" />
-          <div class="dev-actions">
-            <button type="button" class="btn-primary" id="devSendLocal">
-              <i aria-hidden="true" class="lucide-icon lucide-send"></i> Send to Inbox
-            </button>
-            <button type="button" class="btn-secondary" id="devCopyJson">
-              <i aria-hidden="true" class="lucide-icon lucide-clipboard"></i> Copy Feed JSON
-            </button>
-            <button type="button" class="btn-secondary" id="devSyncNow">
-              <i aria-hidden="true" class="lucide-icon lucide-refresh-cw"></i> Sync Feed
-            </button>
-          </div>
-        </div>
       </div>
     </div>
 

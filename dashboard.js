@@ -6,20 +6,6 @@ import {
   normalizeDomain,
 } from "./components/smart-labels.js";
 
-const COLORS = [
-  "#5b4bf0",
-  "#38bdf8",
-  "#34d399",
-  "#fbbf24",
-  "#fb923c",
-  "#f472b6",
-  "#a3e635",
-  "#2dd4bf",
-];
-
-const RING_R = 78;
-const RING_CIRC = 2 * Math.PI * RING_R;
-
 let weekChart = null;
 let hourlyChart = null;
 let chartDays = 7;
@@ -131,10 +117,13 @@ document.querySelectorAll(".sound-btn").forEach((btn) => {
       .forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
     setSound(btn.dataset.sound);
+    document.getElementById("soundLabel").textContent =
+      btn.dataset.sound === "off" ? "Focus sounds" : btn.textContent;
   });
 });
 
 function fmtMsShort(ms) {
+  if (ms > 0 && ms < 60000) return Math.floor(ms / 1000) + "s";
   const m = Math.floor(ms / 60000) % 60;
   const h = Math.floor(ms / 3600000);
   return h ? `${h}h ${m}m` : `${m}m`;
@@ -168,6 +157,8 @@ function computeStreak(days, data, ignored, limitMs) {
   }
   return streak;
 }
+
+document.getElementById("siteCategory").addEventListener("change", renderDashboard);
 
 document.getElementById("dashThemeBtn")?.addEventListener("click", () => {
   chrome.storage.local.get(
@@ -218,7 +209,7 @@ function renderDashboard() {
 
   const todayKey = dayjs().format("ddd MMM DD YYYY");
   const periodKeys = getLastNDayKeys(chartDays).reverse();
-  const week = getLastNDayKeys(7).reverse();
+  const week = getLastNDayKeys(8).reverse();
   const month = getLastNDayKeys(35).reverse();
   const streakDays = getLastNDayKeys(30);
 
@@ -264,7 +255,7 @@ function renderDashboard() {
       );
       const total = sites.reduce((s, [, v]) => s + (v.runtime || 0), 0);
 
-      renderRing(sites, total, limitMs, limitHours);
+      renderRing(total, limitMs, limitHours);
       renderInsight(total, week, data, ignored);
       const streak = computeStreak(streakDays, data, ignored, limitMs);
       renderStreak(streak);
@@ -297,38 +288,18 @@ function renderDashboard() {
   );
 }
 
-function renderRing(sites, total, limitMs, limitHours) {
-  const g = document.getElementById("heroRingArcs");
-  g.innerHTML = "";
-  let offset = 0;
-  const top = sites.slice(0, 6);
-  top.forEach(([, v], i) => {
-    const frac = limitMs > 0 ? Math.min((v.runtime || 0) / limitMs, 1) : 0;
-    const len = frac * RING_CIRC;
-    if (len <= 0) return;
-    const circle = document.createElementNS(
-      "http://www.w3.org/2000/svg",
-      "circle",
-    );
-    circle.setAttribute("cx", "94");
-    circle.setAttribute("cy", "94");
-    circle.setAttribute("r", String(RING_R));
-    circle.setAttribute("fill", "none");
-    circle.setAttribute("stroke", COLORS[i % COLORS.length]);
-    circle.setAttribute("stroke-width", "15");
-    circle.setAttribute("stroke-dasharray", `${len} ${RING_CIRC - len}`);
-    circle.setAttribute("stroke-dashoffset", String(-offset));
-    circle.setAttribute("transform", "rotate(-90 94 94)");
-    if (i === top.length - 1 || i === 5)
-      circle.setAttribute("stroke-linecap", "round");
-    g.appendChild(circle);
-    offset += len;
-  });
-
+function renderRing(total, limitMs, limitHours) {
+  const progress = total / limitMs * 100;
+  const remaining = document.getElementById("remainingTime");
+  remaining.textContent = fmtMsShort(Math.abs(limitMs - total)) +
+    (total > limitMs ? " over limit" : " remaining");
+  remaining.classList.toggle("red", total > limitMs);
+  const arc = document.getElementById("limitArc");
+  arc.setAttribute("stroke-dasharray", Math.min(100, progress) + " 100");
+  arc.setAttribute("stroke", progress >= 100 ? "var(--danger)" : "var(--accent)");
   document.getElementById("heroTime").textContent = fmtMsShort(total);
-  const pct = limitMs > 0 ? Math.round((total / limitMs) * 100) : 0;
-  document.getElementById("heroSub").textContent =
-    `${pct}% of ${limitHours}h limit`;
+  const percent = progress > 0 && progress < 1 ? "<1" : Math.round(progress);
+  document.getElementById("heroSub").textContent = percent + "% of " + limitHours + "h limit";
 }
 
 function renderInsight(total, week, data, ignored) {
@@ -363,12 +334,34 @@ function renderStreak(streak) {
 }
 
 function renderKPIs(sites, total, data, todayKey, userLabels, autoCat) {
-  let prodMs = 0;
+  const times = { productive: 0, neutral: 0, distracting: 0 };
+  let visits = 0;
   sites.forEach(([dom, v]) => {
-    if (getEffectiveLabel(dom, userLabels, autoCat) === "productive") {
-      prodMs += v.runtime || 0;
-    }
+    const category = getEffectiveLabel(dom, userLabels, autoCat);
+    times[category] += v.runtime || 0;
+    visits += v.sessions || 1;
   });
+  const prodMs = times.productive;
+  document.getElementById("dashSiteCount").textContent = sites.length;
+  document.getElementById("dashVisits").textContent = visits + (visits === 1 ? " visit" : " visits");
+  document.getElementById("dashProdSub").textContent = fmtMsShort(prodMs) + " productive";
+  const track = document.getElementById("categoryTrack");
+  const labels = document.getElementById("categoryTimes");
+  track.replaceChildren();
+  labels.replaceChildren();
+  for (const [name, time] of Object.entries(times)) {
+    const segment = document.createElement("span");
+    segment.className = name;
+    segment.style.width = (total ? time / total * 100 : 0) + "%";
+    track.append(segment);
+    const label = document.createElement("div");
+    label.className = name;
+    label.textContent = name;
+    const duration = document.createElement("strong");
+    duration.textContent = fmtMsShort(time);
+    label.append(duration);
+    labels.append(label);
+  }
   const prodScore = total > 0 ? Math.round((prodMs / total) * 100) : 0;
   document.getElementById("dashProdScore").textContent =
     total > 0 ? `${prodScore}%` : "—";
@@ -378,11 +371,13 @@ function renderKPIs(sites, total, data, todayKey, userLabels, autoCat) {
   const pomoMins = pomo?.dateKey === todayKey ? pomo.focusMinutesToday || 0 : 0;
   document.getElementById("dashPomoCount").textContent = String(pomoToday);
   document.getElementById("dashPomoSub").textContent = pomoMins
-    ? `${pomoMins}m focused today`
+    ? `${fmtMsShort(pomoMins * 60000)} focused today`
     : "Completed today";
 
   const hu = data.hourlyUsage?.[todayKey] || {};
-  const bestHour = Object.entries(hu).sort((a, b) => b[1] - a[1])[0];
+  const bestHour = Object.entries(hu).filter(([, ms]) => ms > 0).sort((a, b) => b[1] - a[1])[0];
+  document.getElementById("hourPeak").textContent = bestHour
+    ? fmtMsShort(bestHour[1]) + " at " + formatHourLabel(Number(bestHour[0])) : "";
   document.getElementById("dashPeakHour").textContent = bestHour
     ? formatHourLabel(parseInt(bestHour[0], 10))
     : "—";
@@ -396,20 +391,26 @@ function renderSiteList(sites, total, userLabels, autoCat) {
     c.innerHTML = `<p class="dash-empty">No sites tracked today yet.</p>`;
     return;
   }
-  c.innerHTML = sites
-    .slice(0, 8)
-    .map(([dom, v], i) => {
+  const category = document.getElementById("siteCategory").value;
+  const filtered = sites.filter(([dom]) =>
+    category === "all" || getEffectiveLabel(dom, userLabels, autoCat) === category);
+  if (!filtered.length) {
+    c.innerHTML = '<p class="dash-empty">No sites in this category today.</p>';
+    return;
+  }
+  c.innerHTML = filtered
+    .map(([dom, v]) => {
       const cat = getEffectiveLabel(dom, userLabels, autoCat);
       const share =
         total > 0 ? Math.round(((v.runtime || 0) / total) * 100) : 0;
       const sessions = v.sessions || 1;
       return `
       <div class="dash-site-row">
-        <span class="dash-site-dot" style="background:${COLORS[i % COLORS.length]}"></span>
-        <img class="dash-site-logo" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(dom)}&sz=64" alt="" />
+        <img class="dash-site-logo" loading="lazy" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(dom)}&sz=64" alt="" />
         <span class="cat-dot ${cat}" title="${cat}"></span>
         <span class="dash-site-domain">${dom}</span>
-        <span class="dash-site-sessions">${sessions}×</span>
+        <span class="dash-site-sessions">${sessions} visit${sessions === 1 ? "" : "s"}</span>
+        <span class="share-track"><span style="width:${share}%"></span></span>
         <span class="dash-site-time">${fmtMsShort(v.runtime || 0)} <small style="color:var(--text-muted);font-weight:500">(${share}%)</small></span>
       </div>`;
     })
@@ -422,12 +423,14 @@ function renderWeekChart(keys, data, ignored) {
   if (weekChart) weekChart.destroy();
   const styles = getComputedStyle(document.documentElement);
   const accent = styles.getPropertyValue("--accent").trim() || "#5b4bf0";
-  const mutedBar =
-    styles.getPropertyValue("--border-strong").trim() || "#cfd5e3";
+  const mutedBar = accent + "70";
   const tickCol = styles.getPropertyValue("--text-muted").trim() || "#71717a";
   const gridCol = styles.getPropertyValue("--border").trim() || "#e5e8f0";
 
   const totals = keys.map((k) => dayTotal(data[k], ignored));
+  const sum = totals.reduce((n, value) => n + value, 0);
+  document.getElementById("periodSummary").textContent =
+    fmtMsShort(sum) + " total  ·  " + fmtMsShort(sum / keys.length) + " daily average";
   weekChart = new Chart(ctx, {
     type: "bar",
     data: {
@@ -436,11 +439,12 @@ function renderWeekChart(keys, data, ignored) {
       ),
       datasets: [
         {
-          data: totals.map((ms) => +(ms / 3600000).toFixed(2)),
+          data: totals.map((ms) => ms / 3600000),
           backgroundColor: totals.map((_, i) =>
             i === totals.length - 1 ? accent : mutedBar,
           ),
-          borderRadius: 5,
+          borderRadius: 6,
+          maxBarThickness: 44,
         },
       ],
     },
@@ -448,14 +452,18 @@ function renderWeekChart(keys, data, ignored) {
       responsive: true,
       maintainAspectRatio: false,
       animation: false,
-      plugins: { legend: { display: false } },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (item) => fmtMsShort(totals[item.dataIndex]) } },
+      },
       scales: {
         x: {
           ticks: { color: tickCol, maxTicksLimit: 10 },
           grid: { display: false },
         },
         y: {
-          ticks: { color: tickCol, callback: (v) => `${v}h` },
+          suggestedMax: 1,
+          ticks: { color: tickCol, maxTicksLimit: 5, callback: (v) => `${v}h` },
           grid: { color: gridCol },
         },
       },
@@ -474,35 +482,45 @@ function renderHourlyChart(hourlyDay) {
 
   const buckets = Array.from({ length: 24 }, (_, h) => {
     const key = String(h).padStart(2, "0");
-    return +((hourlyDay[key] || 0) / 60000).toFixed(1);
+    return (hourlyDay[key] ?? hourlyDay[h] ?? 0) / 60000;
   });
 
+  const fill = ctx.createLinearGradient(0, 0, 0, 155);
+  fill.addColorStop(0, accent + "70");
+  fill.addColorStop(1, accent + "04");
   hourlyChart = new Chart(ctx, {
-    type: "bar",
+    type: "line",
     data: {
       labels: buckets.map((_, h) => (h % 4 === 0 ? formatHourLabel(h) : "")),
-      datasets: [{ data: buckets, backgroundColor: accent, borderRadius: 3 }],
+      datasets: [{
+        data: buckets, pointRadius: 0, pointHoverRadius: 4,
+        backgroundColor: fill, fill: true, borderColor: accent,
+        borderWidth: 2.5, cubicInterpolationMode: "monotone",
+      }],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       animation: false,
+      interaction: { intersect: false, mode: "index" },
       plugins: {
         legend: { display: false },
         tooltip: {
           callbacks: {
             title: (items) => formatHourLabel(items[0].dataIndex),
-            label: (t) => `${Math.round(t.raw)}m`,
+            label: (t) => fmtMsShort(Math.round(t.raw * 60000)),
           },
         },
       },
       scales: {
         x: {
-          ticks: { color: tickCol, autoSkip: false },
+          ticks: { color: tickCol, autoSkip: false, maxRotation: 0, font: { size: 10 } },
           grid: { display: false },
         },
         y: {
-          ticks: { color: tickCol, callback: (v) => `${v}m` },
+          beginAtZero: true,
+          suggestedMax: 10,
+          ticks: { color: tickCol, maxTicksLimit: 6, callback: (v) => `${v}m` },
           grid: { color: gridCol },
         },
       },
@@ -514,6 +532,9 @@ function renderHeatmap(month, data, ignored) {
   const grid = document.getElementById("dashHeatmap");
   const totals = month.map((k) => dayTotal(data[k], ignored));
   const max = Math.max(...totals, 1);
+  document.getElementById("activeCount").textContent = totals.filter(Boolean).length + " active days";
+  document.getElementById("weekdayLabels").innerHTML = month.slice(0, 7)
+    .map((key) => "<span>" + dayjs(key).format("ddd") + "</span>").join("");
   grid.innerHTML = month
     .map((k, i) => {
       const ms = totals[i];
@@ -528,12 +549,14 @@ function renderHeatmap(month, data, ignored) {
                 ? 3
                 : 4;
       const tip = `${dayjs(k, "ddd MMM DD YYYY").format("MMM D")}: ${fmtMsShort(ms)}`;
-      return `<div class="heatmap-cell s${lv}" data-tip="${tip}" title="${tip}"></div>`;
+      return `<div class="heatmap-cell s${lv}" data-tip="${tip}" title="${tip}">${dayjs(k).format("D")}</div>`;
     })
     .join("");
 }
 
 function renderMilestones(items) {
+  document.getElementById("milestoneCount").textContent =
+    items.filter((m) => m.earned).length + " of " + items.length + " earned";
   const el = document.getElementById("dashMilestones");
   if (!el) return;
   el.innerHTML = items
@@ -541,7 +564,7 @@ function renderMilestones(items) {
       (m) => `
     <div class="milestone-chip ${m.earned ? "earned" : ""}" title="${m.desc}">
       <i aria-hidden="true" class="lucide-icon ${m.icon}"></i>
-      <span class="milestone-title">${m.title}</span>
+      <span class="milestone-title">${m.title}<small>${m.desc}</small></span>
     </div>`,
     )
     .join("");

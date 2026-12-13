@@ -7,13 +7,6 @@ import {
   isSmartAutoLabel,
   normalizeDomain,
 } from "./components/smart-labels.js";
-import {
-  activateAppPass,
-  getAppPassStatus,
-  manageAppPass,
-  usesEdgeListingId,
-} from "./components/app-pass.js";
-import { buildSiteInsights } from "./components/site-insights.js";
 
 document.addEventListener("DOMContentLoaded", () => {
   let current = dayjs();
@@ -21,12 +14,6 @@ document.addEventListener("DOMContentLoaded", () => {
   let analyticsChart = null;
   let hourlyChartInstance = null;
   let analyticsPeriod = 7;
-  let analyticsRequest = 0;
-  let appPassStatus;
-  const appPassPeriod = 90;
-  let siteInsights = [];
-  let siteInsightDates = [];
-  let siteInsightsChart;
 
   let pomoMin = 25;
   let pomoSec = 0;
@@ -48,6 +35,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function initApp() {
     setupAppearance();
+    setupNavbar();
     setupTabs();
     setupLiveControls();
     setupSlider();
@@ -55,12 +43,10 @@ document.addEventListener("DOMContentLoaded", () => {
     setupSiteControls();
     setupDeleteBtn();
     setupAnalyticsControls();
-    setupWeeklyBlockControls();
     setupFocusHandlers();
     setupSettingsHandlers();
     setupExport();
     setupNotifications();
-    setupDevBroadcast();
     setupExtraFeatures();
     setupStorageSync();
 
@@ -75,6 +61,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function flushAndRender() {
     const refreshView = () => {
       refreshLivePill();
+      if (!pomoRunning) updateFinishTime();
       const summaryPanel = document.getElementById("tab-summary");
       if (summaryPanel && !summaryPanel.classList.contains("hidden")) {
         renderSummary(current.format("ddd MMM DD YYYY"));
@@ -145,6 +132,24 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function setupNavbar() {
+    const menu = document.getElementById("popupMenu");
+    const menuToggle = document.getElementById("menuToggle");
+
+    function setMenuOpen(isOpen) {
+      const label = isOpen ? "Close menu" : "Open menu";
+      menu.hidden = !isOpen;
+      menu.inert = !isOpen;
+      menuToggle.setAttribute("aria-expanded", String(isOpen));
+      menuToggle.setAttribute("aria-label", label);
+      menuToggle.title = label;
+      menuToggle.firstElementChild.classList.toggle("lucide-x", isOpen);
+      menuToggle.firstElementChild.classList.toggle("lucide-menu", !isOpen);
+    }
+
+    menuToggle.addEventListener("click", () => setMenuOpen(menu.hidden));
+  }
+
   function setupTabs() {
     const openDash = () =>
       chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") });
@@ -172,16 +177,17 @@ document.addEventListener("DOMContentLoaded", () => {
           .getElementById(`tab-${btn.dataset.tab}`)
           ?.classList.remove("hidden");
 
-        if (btn.dataset.tab === "summary")
+        const isSummary = btn.dataset.tab === "summary";
+        const title = document.getElementById("sectionTitle");
+        title.textContent = btn.textContent.trim();
+        title.classList.toggle("hidden", isSummary);
+        document.querySelector(".date-nav").classList.toggle("hidden", !isSummary);
+        document.querySelector(".hero-side").classList.toggle("hidden", !isSummary);
+
+        if (isSummary)
           renderSummary(current.format("ddd MMM DD YYYY"));
-        if (btn.dataset.tab === "analytics") {
-          renderAnalytics();
-          refreshAppPass();
-        }
-        if (btn.dataset.tab === "focus") {
-          renderFocus();
-          refreshAppPass();
-        }
+        if (btn.dataset.tab === "analytics") renderAnalytics();
+        if (btn.dataset.tab === "focus") renderFocus();
         if (btn.dataset.tab === "settings") renderSettings();
       });
     });
@@ -371,8 +377,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!allDomains.length) {
           lastSummarySig = "";
-          document.querySelector(".totalTimeDisplay").innerHTML =
-            `<p class="total-day-heading">${dayLabel()}</p>0h 0m 0s`;
+          document.querySelector(".totalTimeDisplay").textContent = "0h 0m 0s";
           if (urlList) {
             urlList.innerHTML = `<p class="empty-note">Nothing tracked for ${dayLabel().toLowerCase()} yet.</p>`;
           }
@@ -534,8 +539,7 @@ document.addEventListener("DOMContentLoaded", () => {
           chartData.push(restMs / 60000);
         }
 
-        document.querySelector(".totalTimeDisplay").innerHTML =
-          `<p class="total-day-heading">${dayLabel()}</p>${fmtMs(total)}`;
+        document.querySelector(".totalTimeDisplay").textContent = fmtMs(total);
         updateLimitUI(total, limitHours);
         renderStreakBadge(total, defaultLimitHours);
         renderPieChart(chartLabels, chartData);
@@ -548,21 +552,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function updateHeroMix(p, n, d, total) {
-    const denom = total || 1;
-    const pp = total ? Math.round((p / denom) * 100) : 0;
-    const dp = total ? Math.round((d / denom) * 100) : 0;
-    const np = total ? Math.max(0, 100 - pp - dp) : 100;
-    const elP = document.getElementById("mixProd");
-    const elN = document.getElementById("mixNeut");
-    const elD = document.getElementById("mixDist");
-    if (elP) elP.style.width = `${pp}%`;
-    if (elN) elN.style.width = `${np}%`;
-    if (elD) elD.style.width = `${dp}%`;
     const mix = document.getElementById("heroMix");
-    if (mix) {
-      mix.title = total
-        ? `Productive ${pp}% · Neutral ${np}% · Distracting ${dp}%`
-        : "No usage tracked yet";
+    mix.hidden = !total;
+    for (const [id, ms] of [["mixProd", p], ["mixNeut", n], ["mixDist", d]]) {
+      document.getElementById(id).textContent = total ? Math.round(ms / total * 100) + "%" : "";
     }
   }
 
@@ -586,18 +579,16 @@ document.addEventListener("DOMContentLoaded", () => {
   function updateLimitUI(ms, limitHours) {
     const limitMs = limitHours * 3600000;
     const rawPct = limitMs > 0 ? Math.round((ms / limitMs) * 100) : 0;
-    const pct = Math.min(rawPct, 100);
+
     const h = Math.floor(limitHours);
     const m = Math.round((limitHours % 1) * 60);
 
-    const pctEl = document.querySelector(".percentage-text");
-    if (pctEl) pctEl.textContent = `${pct}%`;
-    document
-      .querySelector(".circle")
-      ?.setAttribute("stroke-dasharray", `${pct},100`);
-
-    const ld = document.getElementById("limitDisplay");
-    if (ld) ld.textContent = `${rawPct}% of ${h}h${m ? ` ${m}m` : ""} limit`;
+    const progress = document.getElementById("limitProgress");
+    progress.classList.toggle("has-usage", ms > 0);
+    progress.style.width = (limitMs ? Math.min(100, ms / limitMs * 100) : 0) + "%";
+    const percent = ms > 0 && ms < limitMs / 100 ? "<1" : rawPct;
+    document.getElementById("limitDisplay").textContent =
+      `${percent}% of ${h}h${m ? ` ${m}m` : ""} limit`;
 
     const remEl = document.getElementById("remainingDisplay");
     if (remEl) {
@@ -636,6 +627,22 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!ctx) return;
 
     const hasData = data.length > 0 && data.some((v) => v > 0);
+    const legend = document.getElementById("siteLegend");
+    const total = data.reduce((sum, value) => sum + value, 0);
+    legend.replaceChildren();
+    if (!hasData) legend.textContent = "No activity yet";
+    const topLabels = hasData ? labels.slice(0, 4) : [];
+    topLabels.forEach((label, i) => {
+      const row = document.createElement("div");
+      const name = document.createElement("span");
+      const share = document.createElement("strong");
+      name.textContent = label;
+      name.title = label;
+      share.textContent = total ? Math.round(data[i] / total * 100) + "%" : "0%";
+      row.style.setProperty("--slice", COLORS[i]);
+      row.append(name, share);
+      legend.append(row);
+    });
     if (
       chartInstance &&
       hasData &&
@@ -674,16 +681,15 @@ document.addEventListener("DOMContentLoaded", () => {
       options: {
         responsive: true,
         animation: false,
-        cutout: "68%",
+        maintainAspectRatio: false,
+        cutout: "73%",
         plugins: {
           legend: { display: false },
           tooltip: {
             enabled: hasData,
             callbacks: {
               label: (t) => {
-                const h = Math.floor(t.raw / 60);
-                const m = Math.floor(t.raw % 60);
-                return `${t.label}: ${h ? `${h}h ` : ""}${m}m`;
+                return `${t.label}: ${fmtMsShort(Math.round(t.raw * 60000))}`;
               },
             },
           },
@@ -701,14 +707,13 @@ document.addEventListener("DOMContentLoaded", () => {
             const tot = hasData
               ? chart.data.datasets[0].data.reduce((a, b) => a + b, 0)
               : 0;
-            const h = Math.floor(tot / 60);
-            const m = Math.floor(tot % 60);
-            chart.ctx.font = "700 13px Segoe UI, Inter, sans-serif";
+            const totalMs = Math.round(tot * 60000);
+            chart.ctx.font = "600 11px Segoe UI, Inter, sans-serif";
             chart.ctx.fillStyle = textPrim;
             chart.ctx.textAlign = "center";
             chart.ctx.textBaseline = "middle";
             chart.ctx.fillText(
-              hasData ? `${h}h ${m}m` : "0m",
+              fmtMsShort(totalMs),
               width / 2,
               (top + bottom) / 2,
             );
@@ -791,204 +796,23 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function setupAnalyticsControls() {
-    let selection = 0;
-    const controls = document.querySelectorAll(".period-btn");
-    controls.forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const request = ++selection;
-        const period = Number(btn.dataset.period);
-        if (period === appPassPeriod) {
-          const active = await refreshAppPass();
-          if (request !== selection) return;
-          if (!active) {
-            document.getElementById("appPassActivate").focus();
-            return;
-          }
-        }
-        selectAnalyticsPeriod(period);
+    document.querySelectorAll(".period-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document
+          .querySelectorAll(".period-btn")
+          .forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        analyticsPeriod = parseInt(btn.dataset.period, 10);
+        renderAnalytics();
       });
     });
-
-    document.getElementById("appPassRefresh").addEventListener("click", () => {
-      refreshAppPass(true);
-    });
-    document.getElementById("appPassActivate").addEventListener("click", (event) => {
-      openAppPassPage(event.currentTarget, activateAppPass);
-    });
-    document.getElementById("appPassManage").addEventListener("click", (event) => {
-      openAppPassPage(event.currentTarget, manageAppPass);
-    });
-    document.getElementById("appPassReport").addEventListener("click", (event) => {
-      downloadProductivityReport(event.currentTarget);
-    });
-    document.getElementById("siteInsightsDomain").addEventListener("change", renderSiteInsight);
-    window.addEventListener("focus", () => {
-      if (["tab-analytics", "tab-focus"].some((tab) =>
-        !document.getElementById(tab).classList.contains("hidden"),
-      )) {
-        refreshAppPass();
-      }
-    });
-  }
-
-  function selectAnalyticsPeriod(period) {
-    analyticsPeriod = period;
-    document.querySelectorAll(".period-btn").forEach((button) => {
-      const selected = Number(button.dataset.period) === period;
-      button.classList.toggle("active", selected);
-      button.setAttribute("aria-pressed", String(selected));
-    });
-    renderAnalytics();
-  }
-
-  function hasAppPassAccess() {
-    return appPassStatus === "active";
-  }
-
-  async function refreshAppPass(force = false) {
-    const status = document.getElementById("appPassStatus");
-    const refresh = document.getElementById("appPassRefresh");
-    if (!appPassStatus || force) status.textContent = "Checking App Pass access…";
-    refresh.disabled = true;
-    appPassStatus = await getAppPassStatus({ refresh: force });
-    refresh.disabled = false;
-
-    const active = hasAppPassAccess();
-    const messages = {
-      active: "App Pass is active.",
-      inactive: "Activate Tab Time Tracker with your App Pass.",
-      unavailable: "App Pass access could not be verified. Try checking again shortly.",
-    };
-    status.textContent = active || usesEdgeListingId()
-      ? messages[appPassStatus]
-      : "App Pass unlocks paid features in the copy installed from Microsoft Edge Add-ons.";
-    document.getElementById("appPassActivate").classList.toggle("hidden", active);
-    document.getElementById("appPassManage").classList.toggle("hidden", !active);
-    document.getElementById("appPassReport").classList.toggle("hidden", !active);
-    document.getElementById("appPassLock").classList.toggle("hidden", active);
-    document.getElementById("appPassSiteInsights").classList.toggle("hidden", !active);
-    document.getElementById("weeklyBlockForm").classList.toggle("hidden", !active);
-    document.getElementById("weeklyBlockUnlock").classList.toggle("hidden", active);
-    if (active && !document.getElementById("tab-analytics").classList.contains("hidden")) {
-      loadSiteInsights().catch(() => {
-        document.getElementById("siteInsightsStatus").textContent = "Couldn't load site insights.";
-      });
-    }
-    if (!active && analyticsPeriod === appPassPeriod) selectAnalyticsPeriod(30);
-    return active;
-  }
-
-  async function loadSiteInsights() {
-    const keys = getLastNDayKeys(appPassPeriod * 2).reverse();
-    const data = await chrome.storage.local.get([...keys, "ignoreList"]);
-    if (!hasAppPassAccess()) return;
-
-    siteInsightDates = keys.slice(appPassPeriod);
-    siteInsights = buildSiteInsights(data, siteInsightDates, keys.slice(0, appPassPeriod));
-    const select = document.getElementById("siteInsightsDomain");
-    const selected = select.value;
-    select.replaceChildren(...siteInsights.map(({ domain }) => new Option(domain, domain)));
-    if (siteInsights.some((site) => site.domain === selected)) select.value = selected;
-    select.disabled = siteInsights.length === 0;
-    renderSiteInsight();
-  }
-
-  function renderSiteInsight() {
-    if (!hasAppPassAccess()) return;
-    const domain = document.getElementById("siteInsightsDomain").value;
-    const status = document.getElementById("siteInsightsStatus");
-    const canvas = document.getElementById("siteInsightsChart");
-    siteInsightsChart?.destroy();
-    siteInsightsChart = null;
-    const site = siteInsights.find((item) => item.domain === domain);
-    canvas.classList.toggle("hidden", !site);
-    if (!site) {
-      status.textContent = "Site insights will appear after you browse.";
-      return;
-    }
-    status.textContent = `${fmtMsShort(site.currentMs)} tracked · ${site.sessions} sessions · ${fmtMsShort(site.previousMs)} in the previous 90 days`;
-    const labels = [];
-    const totals = [];
-    for (let start = 0; start < site.dailyMs.length; start += 7) {
-      labels.push(dayjs(siteInsightDates[start]).format("MMM D"));
-      totals.push(site.dailyMs.slice(start, start + 7).reduce((sum, ms) => sum + ms, 0));
-    }
-    siteInsightsChart = renderUsageChart(canvas.getContext("2d"), labels, totals);
-  }
-
-  function setupWeeklyBlockControls() {
-    const form = document.getElementById("weeklyBlockForm");
-    const enabled = document.getElementById("weeklyBlockEnabled");
-    const start = document.getElementById("weeklyBlockStart");
-    const end = document.getElementById("weeklyBlockEnd");
-    const days = [...form.querySelectorAll('[name="weeklyBlockDay"]')];
-    const status = document.getElementById("weeklyBlockStatus");
-    const save = form.querySelector('button[type="submit"]');
-
-    function fill(rule) {
-      enabled.checked = rule?.enabled === true;
-      start.value = rule?.start || "09:00";
-      end.value = rule?.end || "17:00";
-      const selected = rule?.days || [1, 2, 3, 4, 5];
-      days.forEach((day) => { day.checked = selected.includes(Number(day.value)); });
-    }
-    fill();
-    chrome.storage.local.get("weeklyBlockRule")
-      .then(({ weeklyBlockRule }) => fill(weeklyBlockRule))
-      .catch(() => { status.textContent = "Couldn't load the saved weekly block."; });
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === "local" && changes.weeklyBlockRule) fill(changes.weeklyBlockRule.newValue);
-    });
-    document.getElementById("weeklyBlockUnlock").addEventListener("click", () => {
-      document.querySelector('.tab-btn[data-tab="analytics"]').click();
-      document.getElementById("appPassTitle").scrollIntoView({ block: "nearest" });
-    });
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      save.disabled = true;
-      try {
-        if (!(await refreshAppPass())) return;
-        const rule = {
-          enabled: enabled.checked,
-          start: start.value,
-          end: end.value,
-          days: days.filter((day) => day.checked).map((day) => Number(day.value)),
-        };
-        if (rule.enabled && (rule.days.length === 0 || rule.start === rule.end)) {
-          status.textContent = "Choose at least one day and different start and end times.";
-          return;
-        }
-        await chrome.storage.local.set({ weeklyBlockRule: rule });
-        const { blockSites } = await chrome.storage.local.get("blockSites");
-        status.textContent = !rule.enabled ? "Weekly blocking is off."
-          : blockSites?.length ? "Weekly block saved."
-          : "Weekly block saved. Add a site to your focus list to start blocking.";
-      } catch {
-        status.textContent = "Couldn't save the weekly block. Try again.";
-      } finally {
-        save.disabled = false;
-      }
-    });
-  }
-
-  async function openAppPassPage(button, action) {
-    button.disabled = true;
-    try {
-      await action();
-    } catch {
-      showQuickToast("Couldn't open App Pass. Try again.");
-    } finally {
-      button.disabled = false;
-    }
   }
 
   function renderAnalytics() {
-    const request = ++analyticsRequest;
-    const period = analyticsPeriod;
-    const keys = getLastNDayKeys(period).reverse();
-    const prevKeys = Array.from({ length: period }, (_, i) =>
+    const keys = getLastNDayKeys(analyticsPeriod).reverse();
+    const prevKeys = Array.from({ length: analyticsPeriod }, (_, i) =>
       dayjs()
-        .subtract(period + i, "day")
+        .subtract(analyticsPeriod + i, "day")
         .format("ddd MMM DD YYYY"),
     );
     const streakDays = getLastNDayKeys(30);
@@ -1004,7 +828,6 @@ document.addEventListener("DOMContentLoaded", () => {
         "dailyLimitHours",
       ],
       (data) => {
-        if (request !== analyticsRequest) return;
         const ignored = data.ignoreList || [];
         const labels = data.siteLabels || {};
         const autoCat = data.autoCategorize !== false;
@@ -1015,6 +838,8 @@ document.addEventListener("DOMContentLoaded", () => {
             .filter(([d]) => !ignored.some((ig) => domainMatches(d, ig)))
             .reduce((s, [, v]) => s + (v.runtime || 0), 0);
 
+        document.getElementById("trendRange").textContent =
+          dayjs(keys[0]).format("MMM D") + " – " + dayjs().format("MMM D, YYYY");
         const dayTotals = keys.map(sumDay);
         const prevTotals = prevKeys.map(sumDay);
         const totalPeriod = dayTotals.reduce((a, b) => a + b, 0);
@@ -1053,13 +878,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const hourlyBuckets = new Array(24).fill(0);
         const hu = data.hourlyUsage || {};
-        // The background service only keeps about a month of hourly detail.
-        const showRecentHours = period === appPassPeriod;
-        document.getElementById("peakHourLabel").textContent =
-          showRecentHours ? "Peak hour (30d)" : "Peak hour";
-        document.getElementById("hourlyChartLabel").textContent =
-          showRecentHours ? "24-hour rhythm (last 30 days)" : "24-hour rhythm";
-        keys.slice(-30).forEach((k) => {
+        keys.forEach((k) => {
           const dayH = hu[k] || {};
           for (const [hr, ms] of Object.entries(dayH)) {
             const idx = parseInt(hr, 10);
@@ -1079,9 +898,9 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("kpiTotal").textContent =
           fmtMsShort(totalPeriod);
         document.getElementById("kpiAvg").textContent = fmtMsShort(avgDay);
-        document.getElementById("kpiFocus").textContent = String(
-          data.pomoStats?.totalCompleted || 0,
-        );
+        document.getElementById("kpiDays").textContent = activeDays + " / " + analyticsPeriod;
+        document.getElementById("kpiFocus").textContent =
+          "All-time focus sessions · " + (data.pomoStats?.totalCompleted || 0);
         document.getElementById("kpiPeak").textContent =
           peakIdx >= 0 ? formatHourLabel(peakIdx) : "—";
 
@@ -1105,107 +924,85 @@ document.addEventListener("DOMContentLoaded", () => {
           todayMs,
           limitMs,
         });
+        document.getElementById("awardCount").textContent =
+          milestones.filter((m) => m.earned).length + " / " + milestones.length;
         renderMilestones(milestones);
       },
     );
   }
 
-  function renderAnalyticsChart(keys, totals) {
-    const ctx = document.getElementById("analyticsChart")?.getContext("2d");
-    if (!ctx) return;
-    if (analyticsChart) analyticsChart.destroy();
-    const labels = keys.map((k) => dayjs(k, "ddd MMM DD YYYY").format("MMM D"));
-    analyticsChart = renderUsageChart(ctx, labels, totals);
-  }
-
-  function renderUsageChart(ctx, labels, totals) {
+  function trendOptions(values, unit, hourly) {
     const styles = getComputedStyle(document.documentElement);
-    const accent = styles.getPropertyValue("--accent").trim() || "#5b4bf0";
-    const muted = styles.getPropertyValue("--text-muted").trim() || "#71717a";
-    const gridCol = styles.getPropertyValue("--border").trim() || "#e5e8f0";
-
-    return new Chart(ctx, {
-      type: "bar",
-      data: {
-        labels,
-        datasets: [
-          {
-            data: totals.map((ms) => +(ms / 3600000).toFixed(2)),
-            backgroundColor: accent,
-            borderRadius: 4,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        animation: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          x: {
-            ticks: { color: muted, font: { size: 10 }, maxTicksLimit: 7 },
-            grid: { display: false },
-          },
-          y: {
-            ticks: {
-              color: muted,
-              font: { size: 10 },
-              callback: (v) => `${v}h`,
-            },
-            grid: { color: gridCol },
+    const ticks = { color: styles.getPropertyValue("--text-muted"), font: { size: 10 }, maxRotation: 0 };
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: { intersect: false, mode: "index" },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: ([item]) => hourly ? formatHourLabel(item.dataIndex) : item.label,
+            label: (item) => fmtMsShort(values[item.dataIndex]),
           },
         },
       },
+      scales: {
+        x: {
+          ticks: { ...ticks, autoSkip: !hourly, maxTicksLimit: hourly ? 24 : 7 },
+          grid: { display: false },
+          border: { display: false },
+        },
+        y: {
+          beginAtZero: true,
+          suggestedMax: unit === "h" ? 1 : 10,
+          ticks: { ...ticks, maxTicksLimit: 4, callback: (v) => v + unit },
+          grid: { color: styles.getPropertyValue("--border") },
+          border: { display: false },
+        },
+      },
+    };
+  }
+
+  function renderAnalyticsChart(keys, totals) {
+    analyticsChart?.destroy();
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    analyticsChart = new Chart(document.getElementById("analyticsChart"), {
+      type: "bar",
+      data: {
+        labels: keys.map((key) => dayjs(key).format(keys.length === 7 ? "ddd" : "MMM D")),
+        datasets: [{
+          data: totals.map((ms) => ms / 3600000),
+          backgroundColor: totals.map((_, i) => i === totals.length - 1 ? accent : accent + "88"),
+          hoverBackgroundColor: accent,
+          borderRadius: 4,
+          maxBarThickness: 24,
+        }],
+      },
+      options: trendOptions(totals, "h", false),
     });
   }
 
   function renderHourlyChart(buckets) {
-    const ctx = document.getElementById("hourlyChart")?.getContext("2d");
-    if (!ctx) return;
-    if (hourlyChartInstance) hourlyChartInstance.destroy();
-    const styles = getComputedStyle(document.documentElement);
-    const accent = styles.getPropertyValue("--accent").trim() || "#5b4bf0";
-    const muted = styles.getPropertyValue("--text-muted").trim() || "#71717a";
-    const gridCol = styles.getPropertyValue("--border").trim() || "#e5e8f0";
-
+    hourlyChartInstance?.destroy();
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    const useHours = Math.max(...buckets) >= 3600000;
+    const ctx = document.getElementById("hourlyChart").getContext("2d");
+    const fill = ctx.createLinearGradient(0, 0, 0, 90);
+    fill.addColorStop(0, accent + "70");
+    fill.addColorStop(1, accent + "05");
     hourlyChartInstance = new Chart(ctx, {
-      type: "bar",
+      type: "line",
       data: {
-        labels: buckets.map((_, h) => (h % 6 === 0 ? formatHourLabel(h) : "")),
-        datasets: [
-          {
-            data: buckets.map((ms) => +(ms / 60000).toFixed(1)),
-            backgroundColor: accent,
-            borderRadius: 2,
-          },
-        ],
+        labels: buckets.map((_, h) => h % 6 === 0 ? formatHourLabel(h) : ""),
+        datasets: [{
+          data: buckets.map((ms) => ms / (useHours ? 3600000 : 60000)),
+          pointRadius: 0, borderWidth: 2, fill: true,
+          cubicInterpolationMode: "monotone", borderColor: accent, backgroundColor: fill,
+        }],
       },
-      options: {
-        responsive: true,
-        animation: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              title: (items) => formatHourLabel(items[0].dataIndex),
-              label: (t) => `${Math.round(t.raw)}m`,
-            },
-          },
-        },
-        scales: {
-          x: {
-            ticks: { color: muted, font: { size: 10 }, autoSkip: false },
-            grid: { display: false },
-          },
-          y: {
-            ticks: {
-              color: muted,
-              font: { size: 10 },
-              callback: (v) => `${v}m`,
-            },
-            grid: { color: gridCol },
-          },
-        },
-      },
+      options: trendOptions(buckets, useHours ? "h" : "m", true),
     });
   }
 
@@ -1237,29 +1034,23 @@ document.addEventListener("DOMContentLoaded", () => {
       .join("");
   }
 
-  function getProductivityTotals(domainTotals, labels, autoCat) {
-    const totals = { productive: 0, neutral: 0, distracting: 0 };
-    for (const [dom, ms] of domainTotals) {
-      const label = getEffectiveLabel(dom, labels, autoCat);
-      const category = label === "productive" || label === "distracting" ? label : "neutral";
-      totals[category] += ms;
-    }
-    return totals;
-  }
-
   function renderProductivity(domainTotals, labels, autoCat) {
-    const { productive: p, neutral: n, distracting: d } = getProductivityTotals(
-      Object.entries(domainTotals),
-      labels,
-      autoCat,
-    );
-    const total = p + n + d || 1;
+    const total = Object.values(domainTotals).reduce((s, v) => s + v, 0) || 1;
+    let p = 0,
+      n = 0,
+      d = 0;
+    Object.entries(domainTotals).forEach(([dom, ms]) => {
+      const l = getEffectiveLabel(dom, labels, autoCat);
+      if (l === "productive") p += ms;
+      else if (l === "distracting") d += ms;
+      else n += ms;
+    });
     const score = Math.round((p / total) * 100);
     const pctP = Math.round((p / total) * 100);
     const pctN = Math.round((n / total) * 100);
     const pctD = Math.round((d / total) * 100);
     const se = document.getElementById("prodScore");
-    if (se) se.textContent = `${score}%`;
+    if (se) se.textContent = p + n + d ? fmtMsShort(p) + " productive" : "";
     const be = document.getElementById("prodBars");
     if (be) {
       be.innerHTML = `
@@ -1307,8 +1098,7 @@ document.addEventListener("DOMContentLoaded", () => {
           pomoMin = Math.floor(remSec / 60);
           pomoSec = remSec % 60;
           setActivePresetBtn(focusMode.durationMin || 25);
-          setPomoStatus("", "Paused");
-          updatePomoDisplay();
+          showPausedTimer();
         } else {
           updatePomoDisplay();
         }
@@ -1328,7 +1118,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const today = dayjs().format("ddd MMM DD YYYY");
     const count =
       pomoStats?.dateKey === today ? pomoStats.completedToday || 0 : 0;
-    el.innerHTML = `<i aria-hidden="true" class="lucide-icon lucide-check"></i> ${count} today`;
+    el.textContent = String(count);
+    const minutes = pomoStats?.dateKey === today ? pomoStats.focusMinutesToday || 0 : 0;
+    document.getElementById("pomoMinutes").textContent = fmtMsShort(minutes * 60000);
   }
 
   function startPomoInterval(writeStorage = true) {
@@ -1339,7 +1131,7 @@ document.addEventListener("DOMContentLoaded", () => {
       startBtn.innerHTML = '<i aria-hidden="true" class="lucide-icon lucide-pause"></i> Pause';
     const timerEl = document.getElementById("pomoTimer");
     if (timerEl) timerEl.className = "pomo-timer running";
-    setPomoStatus("running", "Focus session running…");
+    setPomoStatus("running", "In progress");
     updatePomoDisplay();
 
     if (writeStorage) {
@@ -1363,35 +1155,30 @@ document.addEventListener("DOMContentLoaded", () => {
 
     pomoInterval = setInterval(() => {
       chrome.storage.local.get("focusMode", ({ focusMode }) => {
-        if (!focusMode?.active || !focusMode.endTime) {
-          clearInterval(pomoInterval);
-          pomoRunning = false;
-          if (startBtn)
-            startBtn.innerHTML = '<i aria-hidden="true" class="lucide-icon lucide-play"></i> Start';
-          if (timerEl) timerEl.className = "pomo-timer done";
-          setPomoStatus("done", "🎉 Session complete!");
-          pomoMin = 0;
-          pomoSec = 0;
-          updatePomoDisplay();
-          return;
-        }
-        const remSec = Math.max(
-          0,
-          Math.ceil((focusMode.endTime - Date.now()) / 1000),
-        );
+        const remSec = focusMode?.active && focusMode.endTime
+          ? Math.max(0, Math.ceil((focusMode.endTime - Date.now()) / 1000))
+          : 0;
         pomoMin = Math.floor(remSec / 60);
         pomoSec = remSec % 60;
-        updatePomoDisplay();
         if (remSec <= 0) {
           clearInterval(pomoInterval);
           pomoRunning = false;
           if (startBtn)
             startBtn.innerHTML = '<i aria-hidden="true" class="lucide-icon lucide-play"></i> Start';
           if (timerEl) timerEl.className = "pomo-timer done";
-          setPomoStatus("done", "🎉 Session complete!");
+          setPomoStatus("done", "Session complete");
         }
+        updatePomoDisplay();
       });
     }, 1000);
+  }
+
+  function showPausedTimer() {
+    document.getElementById("pomoStart").innerHTML =
+      '<i aria-hidden="true" class="lucide-icon lucide-play"></i> Resume';
+    document.getElementById("pomoTimer").className = "pomo-timer";
+    setPomoStatus("", "Paused");
+    updatePomoDisplay();
   }
 
   function setupFocusHandlers() {
@@ -1421,11 +1208,7 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.addEventListener("click", () => {
         if (pomoRunning) return;
         setActivePresetBtn(parseInt(btn.dataset.min, 10));
-        pomoMin = parseInt(btn.dataset.min, 10);
-        pomoSec = 0;
-        pomoTotalSec = pomoMin * 60;
-        chrome.storage.local.set({ focusMode: { active: false } });
-        updatePomoDisplay();
+        resetFocusTimer();
       });
     });
 
@@ -1441,16 +1224,18 @@ document.addEventListener("DOMContentLoaded", () => {
         chrome.storage.local.set({
           focusMode: { active: false, pausedRemainingMs: remMs, durationMin },
         });
-        document.getElementById("pomoStart").innerHTML =
-          '<i aria-hidden="true" class="lucide-icon lucide-play"></i> Resume';
-        document.getElementById("pomoTimer").className = "pomo-timer";
-        setPomoStatus("", "Paused");
+        showPausedTimer();
         return;
+      }
+      if (!pomoMin && !pomoSec) {
+        pomoMin = pomoTotalSec / 60;
       }
       startPomoInterval(true);
     });
 
-    document.getElementById("pomoReset")?.addEventListener("click", () => {
+    document.getElementById("pomoReset")?.addEventListener("click", resetFocusTimer);
+
+    function resetFocusTimer() {
       clearInterval(pomoInterval);
       pomoRunning = false;
       const a = document.querySelector(".pomo-preset.active");
@@ -1463,7 +1248,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("pomoTimer").className = "pomo-timer";
       setPomoStatus("", "Ready to focus");
       chrome.storage.local.set({ focusMode: { active: false } });
-    });
+    }
 
     const addBlock = (raw) => {
       const domain = normalizeDomain(raw);
@@ -1596,7 +1381,20 @@ document.addEventListener("DOMContentLoaded", () => {
       .join("");
   }
 
+  function updateFinishTime() {
+    const seconds = pomoMin * 60 + pomoSec;
+    const finish = dayjs().add(seconds, "second").format("h:mm A");
+    document.getElementById("pomoFinish").textContent = seconds
+      ? (pomoRunning ? "Ends " : "Finish by ") + finish
+      : "Complete";
+  }
+
   function updatePomoDisplay() {
+    updateFinishTime();
+    document.querySelectorAll(".pomo-preset").forEach((button) => {
+      button.disabled = pomoRunning;
+      button.setAttribute("aria-pressed", String(button.classList.contains("active")));
+    });
     const e = document.getElementById("pomoTimer");
     if (e)
       e.textContent = `${String(pomoMin).padStart(2, "0")}:${String(pomoSec).padStart(2, "0")}`;
@@ -1682,6 +1480,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function setupSettingsHandlers() {
+    const choices = document.querySelectorAll(".preferences button");
+    choices.forEach((choice) => {
+      choice.addEventListener("click", () => {
+        choices.forEach((item) => item.setAttribute("aria-pressed", String(item === choice)));
+        document.querySelectorAll(".preferences-page").forEach((page) => {
+          page.classList.toggle("hidden", page.id !== choice.dataset.page);
+        });
+        document.querySelector(".stage-body").scrollTop = 0;
+      });
+    });
     const addIg = () => {
       const inp = document.getElementById("ignoreInput");
       const domain = normalizeDomain(inp?.value);
@@ -1887,41 +1695,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  async function downloadProductivityReport(button) {
-    button.disabled = true;
-    try {
-      if (!(await refreshAppPass())) return;
-      const keys = getLastNDayKeys(appPassPeriod).reverse();
-      const data = await chrome.storage.local.get([
-        ...keys,
-        "ignoreList",
-        "siteLabels",
-        "autoCategorize",
-      ]);
-      if (!hasAppPassAccess()) return;
-      const ignored = data.ignoreList || [];
-      const rows = ["Date,Tracked minutes,Productive minutes,Neutral minutes,Distracting minutes"];
-      for (const key of keys) {
-        const domainTotals = Object.entries(data[key] || {})
-          .filter(([domain]) => !ignored.some((site) => domainMatches(domain, site)))
-          .map(([domain, value]) => [domain, value.runtime || 0]);
-        const { productive, neutral, distracting } = getProductivityTotals(
-          domainTotals,
-          data.siteLabels || {},
-          data.autoCategorize !== false,
-        );
-        const minutes = [productive + neutral + distracting, productive, neutral, distracting]
-          .map((ms) => (ms / 60000).toFixed(2));
-        rows.push([dayjs(key).format("YYYY-MM-DD"), ...minutes].join(","));
-      }
-      download("tab-tracker-productivity-90-days.csv", rows.join("\r\n") + "\r\n", "text/csv");
-    } catch {
-      showQuickToast("Couldn't download the productivity report. Try again.");
-    } finally {
-      button.disabled = false;
-    }
-  }
-
   function download(name, content, type) {
     const url = URL.createObjectURL(new Blob([content], { type }));
     const a = document.createElement("a");
@@ -1966,8 +1739,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!el) return;
     const hours = hourlyDay || {};
     const nowHr = new Date().getHours();
-    const vals = Array.from({ length: 24 }, (_, h) => hours[h] || 0);
-    const maxVal = Math.max(...vals, 60000);
+    const vals = Array.from({ length: 24 }, (_, h) => hours[String(h).padStart(2, "0")] ?? hours[h] ?? 0);
+    const peak = Math.max(...vals);
+    const maxVal = Math.max(peak, 15 * 60000);
+    document.getElementById("hourlyPeak").textContent = peak
+      ? formatHourLabel(vals.indexOf(peak)) + " · " + fmtMsShort(peak)
+      : "";
 
     el.innerHTML = vals
       .map((ms, h) => {
@@ -1982,8 +1759,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 : " active-low";
         }
         if (isToday && h === nowHr) cls += " is-now";
-        const mins = Math.round(ms / 60000);
-        return `<span class="${cls}" title="${formatHourLabel(h)}: ${mins}m"></span>`;
+        const duration = ms < 60000 ? fmtMs(ms) : fmtMsShort(ms);
+        return `<span class="${cls}" style="height:${Math.max(8, ratio * 100)}%" title="${formatHourLabel(h)}: ${duration}"></span>`;
       })
       .join("");
   }
@@ -2044,7 +1821,6 @@ document.addEventListener("DOMContentLoaded", () => {
     t._timer = setTimeout(() => t.classList.remove("show"), 2200);
   }
 
-  let notifFilter = "all";
   const expandedNotifs = new Set();
 
   function setupNotifications() {
@@ -2052,7 +1828,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const openBtn = document.getElementById("notifBtn");
     const closeBtn = document.getElementById("notifClose");
     const markAllBtn = document.getElementById("notifMarkAll");
-    const filters = document.getElementById("notifFilters");
     const list = document.getElementById("notifList");
 
     const openDrawer = () => {
@@ -2079,16 +1854,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
     window.addEventListener("ttt:open-notifications", openDrawer);
-
-    filters?.addEventListener("click", (e) => {
-      const btn = e.target.closest(".notif-filter-btn");
-      if (!btn) return;
-      notifFilter = btn.dataset.filter || "all";
-      filters.querySelectorAll(".notif-filter-btn").forEach((b) => {
-        b.classList.toggle("active", b === btn);
-      });
-      renderNotifications();
-    });
 
     markAllBtn?.addEventListener("click", () => {
       chrome.storage.local.get("inboxNotifications", ({ inboxNotifications = [] }) => {
@@ -2154,19 +1919,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const { inboxNotifications } = await chrome.storage.local.get("inboxNotifications");
     if (Array.isArray(inboxNotifications) && inboxNotifications.length > 0) return;
 
-    const ver = chrome.runtime.getManifest?.().version || "5.2.0";
+    const ver = chrome.runtime.getManifest?.().version || "";
     const initial = [
       {
         id: `release_v${ver}`,
         category: "update",
-        title: `What's New in v${ver}`,
-        body: "Floating modern navbar, cleaner controls, 24h timeline, break reminders, and this Updates & Notices center.",
+        title: `Welcome to Tab Time Tracker v${ver}`,
+        body: "A simpler layout with the most-used controls up front and advanced options tucked away.",
         details: [
-          "Floating Modern Navbar: frosted glass dock floats over content with zero duplicate buttons.",
-          "Updates & Notices Center: view release notes, system alerts, and notices in one place.",
-          "24-Hour Activity Timeline: visual hourly rhythm bar on Today.",
-          "Copy Daily Summary: one-click clipboard export in Top Sites.",
-          "Break Reminders: optional 30m / 45m / 60m eye-rest alerts in Focus.",
+          "Today shows your total time, top sites and productivity at a glance.",
+          "Focus has the Pomodoro timer, site blocking and limits.",
+          "Settings groups preferences by General, Sites, Widgets and Data & sync.",
         ],
         ts: Date.now(),
         read: false,
@@ -2205,13 +1968,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       if (!list) return;
-      const items =
-        notifFilter === "all"
-          ? inboxNotifications
-          : inboxNotifications.filter((n) => n.category === notifFilter);
+      const items = inboxNotifications;
 
       if (!items.length) {
-        list.innerHTML = `<div class="notif-empty">No ${notifFilter === "all" ? "" : notifFilter + " "}notifications yet.</div>`;
+        list.innerHTML = `<div class="notif-empty">No notifications yet.</div>`;
         return;
       }
 
@@ -2250,119 +2010,6 @@ document.addEventListener("DOMContentLoaded", () => {
           `;
         })
         .join("");
-    });
-  }
-
-  function setupDevBroadcast() {
-    const overlay = document.getElementById("devOverlay");
-    const closeBtn = document.getElementById("devClose");
-    const catEl = document.getElementById("devMsgCat");
-    const titleEl = document.getElementById("devMsgTitle");
-    const bodyEl = document.getElementById("devMsgBody");
-    const detailsEl = document.getElementById("devMsgDetails");
-    const feedEl = document.getElementById("devFeedUrlInput");
-
-    const openDev = () => {
-      if (!overlay) return;
-      chrome.storage.local.get("devFeedUrl", ({ devFeedUrl }) => {
-        if (feedEl) feedEl.value = devFeedUrl || "";
-      });
-      overlay.classList.remove("hidden");
-      overlay.inert = false;
-      titleEl?.focus();
-    };
-
-    const closeDev = () => {
-      if (!overlay) return;
-      overlay.classList.add("hidden");
-      overlay.inert = true;
-    };
-
-    window.addEventListener("ttt:open-dev-broadcast", openDev);
-    document.getElementById("versionLabel")?.addEventListener("click", (e) => {
-      if (e.shiftKey) openDev();
-    });
-    closeBtn?.addEventListener("click", closeDev);
-    overlay?.addEventListener("click", (e) => {
-      if (e.target === overlay) closeDev();
-    });
-
-    const buildPayload = () => {
-      const details = (detailsEl?.value || "")
-        .split(/\r?\n/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      return {
-        id: `dev_${Date.now()}`,
-        category: catEl?.value || "notice",
-        title: (titleEl?.value || "").trim(),
-        body: (bodyEl?.value || "").trim(),
-        details,
-        date: new Date().toISOString().slice(0, 10),
-      };
-    };
-
-    document.getElementById("devSendLocal")?.addEventListener("click", () => {
-      const msg = buildPayload();
-      if (!msg.title) return showQuickToast("Enter a message title");
-      const entry = {
-        id: msg.id,
-        category: msg.category,
-        title: msg.title,
-        body: msg.body,
-        details: msg.details,
-        ts: Date.now(),
-        read: false,
-      };
-      chrome.storage.local.get(
-        "inboxNotifications",
-        ({ inboxNotifications = [] }) => {
-          const next = [
-            entry,
-            ...inboxNotifications.filter((n) => n.id !== entry.id),
-          ].slice(0, 30);
-          chrome.storage.local.set({ inboxNotifications: next }, () => {
-            try {
-              chrome.runtime.sendMessage(
-                { type: "SEND_DEV_NOTICE", notice: { ...entry, skipStorage: true } },
-                () => void chrome.runtime.lastError,
-              );
-            } catch {}
-            if (titleEl) titleEl.value = "";
-            if (bodyEl) bodyEl.value = "";
-            if (detailsEl) detailsEl.value = "";
-            closeDev();
-            notifFilter = "all";
-            document
-              .querySelectorAll("#notifFilters .notif-filter-btn")
-              .forEach((b) =>
-                b.classList.toggle("active", b.dataset.filter === "all"),
-              );
-            window.dispatchEvent(new CustomEvent("ttt:open-notifications"));
-            showQuickToast("Message sent to inbox ✓");
-          });
-        },
-      );
-    });
-
-    document.getElementById("devCopyJson")?.addEventListener("click", () => {
-      const msg = buildPayload();
-      if (!msg.title) return showQuickToast("Enter a message title");
-      navigator.clipboard?.writeText(JSON.stringify(msg, null, 2)).then(
-        () => showQuickToast("Feed JSON copied ✓"),
-        () => showQuickToast("Could not copy JSON"),
-      );
-    });
-
-    document.getElementById("devSyncNow")?.addEventListener("click", () => {
-      const url = (feedEl?.value || "").trim();
-      chrome.storage.local.set({ devFeedUrl: url }, () => {
-        chrome.runtime.sendMessage({ type: "SYNC_DEV_FEED" }, (res) => {
-          void chrome.runtime.lastError;
-          renderNotifications();
-          showQuickToast(`Feed synced (${res?.added || 0} new)`);
-        });
-      });
     });
   }
 
@@ -2416,6 +2063,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function fmtMsShort(ms) {
+    if (ms > 0 && ms < 60000) return fmtMs(ms);
     const m = Math.floor(ms / 60000) % 60;
     const h = Math.floor(ms / 3600000);
     return h ? `${h}h ${m}m` : `${m}m`;

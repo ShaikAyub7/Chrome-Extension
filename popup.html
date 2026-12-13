@@ -36,6 +36,7 @@
                 <i aria-hidden="true" class="lucide-icon lucide-crosshair"></i>
                 <span class="tab-label">Focus</span>
               </button>
+              <template id="communityTabTemplate">
               <button class="tab-btn" data-tab="chat" aria-label="Community" title="Community">
                 <span class="chat-tab-icon" aria-hidden="true">
                   <i class="lucide-icon lucide-users"></i>
@@ -43,6 +44,7 @@
                 </span>
                 <span class="tab-label">Community</span>
               </button>
+              </template>
               <button class="tab-btn" data-tab="settings" aria-label="Settings" title="Settings">
                 <i aria-hidden="true" class="lucide-icon lucide-settings"></i>
                 <span class="tab-label">Settings</span>
@@ -561,6 +563,7 @@
               </div>
             </div>
 
+            <template id="communityPanelTemplate">
             <div id="tab-chat" class="tab-panel hidden">
               <section class="panel chat-shell" aria-labelledby="communityTitle">
                 <div class="community-heading">
@@ -632,6 +635,8 @@
                 </dialog>
               </section>
             </div>
+
+            </template>
 
             <div id="tab-settings" class="tab-panel hidden">
               <div class="settings-grid">

@@ -7,7 +7,6 @@ import {
   isSmartAutoLabel,
   normalizeDomain,
 } from "./components/smart-labels.js";
-import { CommunityChat } from "./components/community-chat.js";
 import {
   activateAppPass,
   getAppPassStatus,
@@ -50,7 +49,6 @@ document.addEventListener("DOMContentLoaded", () => {
   function initApp() {
     setupAppearance();
     setupTabs();
-    CommunityChat.watchUnread();
     setupLiveControls();
     setupSlider();
     setupCalendar();
@@ -184,8 +182,6 @@ document.addEventListener("DOMContentLoaded", () => {
           renderFocus();
           refreshAppPass();
         }
-        if (btn.dataset.tab === "chat") CommunityChat.startPolling();
-        else CommunityChat.stopPolling();
         if (btn.dataset.tab === "settings") renderSettings();
       });
     });

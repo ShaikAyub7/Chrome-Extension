@@ -4,7 +4,8 @@
 
 # Tab Time Tracker
 
-**Know where your time goes. Stay focused.**
+**6.0 · Horizon**<br>
+See where the day went. Choose what gets the next five minutes.
 
 A lightweight, privacy-first browser extension that tracks your time per site, warns you before you drift off task, and helps you build healthier browsing habits.
 
@@ -33,6 +34,7 @@ A lightweight, privacy-first browser extension that tracks your time per site, w
 ## ✨ Features
 
 **Time tracking**
+- Site icons use bundled Simple Icons and the browser’s favicon lookup. The extension no longer sends your domain list to a third-party favicon service.
 - Real-time monitoring of time spent on each website domain
 - Accurate tracking across tab switches and active sessions
 - Daily summaries with per-domain stats, automatically reset at midnight
@@ -42,7 +44,8 @@ A lightweight, privacy-first browser extension that tracks your time per site, w
 - Daily browsing limit with quick presets (1h / 6h / 12h)
 - Per-site time limits, separate from your overall daily limit
 - Site blocklist and stricter scheduled limits during work hours
-- Built-in Pomodoro focus timer
+- Start or resume focus from the popup header. Choose 5, 15, 25, 45 or 60 minutes in Focus.
+- Set an optional daily focus goal. Only completed sessions count toward the target.
 - **Cursor time alert** — your cursor glows red and blinks faster the closer you get to a limit, so you notice even if you've drifted off task
 - Browser badge + notifications as you approach or exceed a limit
 - Site labeling (productive / neutral / distracting) with a productivity score

@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./features.css" />
     <link rel="stylesheet" href="./dashboard.css" />
+    <link rel="stylesheet" href="./horizon.css" />
     <script src="./lib/chart.umd.js"></script>
     <script src="./lib/dayjs.min.js"></script>
   </head>
@@ -19,11 +20,9 @@
           <img
             src="./images/image.png"
             class="dash-logo"
-            alt="Tab Time Tracker"
+            alt=""
           />
-          <div>
-            <span>Tab Time Tracker</span>
-          </div>
+          <h1>Tab Time Tracker</h1><span class="edition">6.0</span>
         </div>
         <div class="dash-header-actions">
           <button class="sound-trigger" popovertarget="soundOptions"><i aria-hidden="true" class="lucide-icon lucide-headphones"></i> <span id="soundLabel">Focus sounds</span></button>
@@ -53,137 +52,163 @@
         </div>
       </header>
 
-      <div class="overview-heading">
-        <h1>Today’s overview</h1>
+      <div class="dashboard-nav">
+        <div role="tablist" aria-label="Dashboard sections">
+          <button role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true"><i aria-hidden="true" class="lucide-icon lucide-layout-dashboard"></i> Overview</button>
+          <button role="tab" id="tab-sites" aria-controls="panel-sites" aria-selected="false" tabindex="-1"><i aria-hidden="true" class="lucide-icon lucide-globe"></i> Sites</button>
+          <button role="tab" id="tab-trends" aria-controls="panel-trends" aria-selected="false" tabindex="-1"><i aria-hidden="true" class="lucide-icon lucide-chart-line"></i> Trends</button>
+        </div>
         <div class="dash-date"><i aria-hidden="true" class="lucide-icon lucide-calendar-days"></i> <span id="dashDate"></span></div>
       </div>
-      <section class="dash-hero">
-        <div class="dash-ring-card">
-          <div class="dash-card-head">
-            <h2 class="dash-card-label">Browsing time</h2>
-            <div class="dash-streak" id="dashStreak"></div>
-          </div>
-          <div class="dash-ring-wrap">
-            <svg width="188" height="188" viewBox="0 0 188 188" id="heroRing">
-              <circle
-                cx="94"
-                cy="94"
-                r="78"
-                fill="none"
-                stroke="var(--bar-bg)"
-                stroke-width="15"
-              />
-              <circle id="limitArc" cx="94" cy="94" r="78" fill="none"
-                stroke="var(--accent)" stroke-width="15" pathLength="100"
-                stroke-dasharray="0 100" transform="rotate(-90 94 94)" />
-            </svg>
-            <div class="dash-ring-center">
-              <div class="dash-ring-time" id="heroTime">0m</div>
-              <div class="dash-ring-sub" id="heroSub">of daily limit</div>
+
+      <main>
+        <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0">
+          <section class="dash-hero">
+            <div class="dash-ring-card">
+              <div class="dash-card-head">
+                <h2 class="dash-card-label">Browsing time</h2>
+                <div class="dash-streak" id="dashStreak"></div>
+              </div>
+              <div class="dash-ring-wrap">
+                <svg width="188" height="188" viewBox="0 0 188 188" id="heroRing">
+                  <circle
+                    cx="94"
+                    cy="94"
+                    r="78"
+                    fill="none"
+                    stroke="var(--bar-bg)"
+                    stroke-width="15"
+                  />
+                  <circle id="limitArc" cx="94" cy="94" r="78" fill="none"
+                    stroke="var(--accent)" stroke-width="15" pathLength="100"
+                    stroke-dasharray="0 100" transform="rotate(-90 94 94)" />
+                </svg>
+                <div class="dash-ring-center">
+                  <div class="dash-ring-time" id="heroTime">0m</div>
+                  <div class="dash-ring-sub" id="heroSub">of daily limit</div>
+                </div>
+              </div>
+              <div id="remainingTime"></div>
+              <div class="dash-insight" id="dashInsight">—</div>
             </div>
-          </div>
-          <div id="remainingTime"></div>
-          <div class="dash-insight" id="dashInsight">—</div>
-        </div>
-
-        <div class="dash-week-card">
-          <div class="dash-card-head">
-            <h2 class="dash-card-label">Daily usage</h2>
-            <div class="period-row">
-              <button class="period-btn active" data-days="7">7 days</button>
-              <button class="period-btn" data-days="30">30 days</button>
+            <div class="dash-card">
+              <div class="dash-card-head">
+                <h2 class="dash-card-label">Hourly activity</h2>
+                <span id="hourPeak"></span>
+              </div>
+              <div class="dash-hour-chart-wrap">
+                <canvas id="dashHourlyChart"></canvas>
+              </div>
+              <div id="categoryTrack"></div>
+              <div id="categoryTimes"></div>
             </div>
-          </div>
-          <div class="period-summary" id="periodSummary"></div>
-          <div class="dash-week-chart-wrap">
-            <canvas id="weekChart"></canvas>
-          </div>
-        </div>
-      </section>
-
-      <section class="dash-kpi-row">
-        <div class="dash-kpi">
-          <span class="dash-card-label"><i aria-hidden="true" class="lucide-icon lucide-target"></i> Productivity</span>
-          <strong class="dash-kpi-val" id="dashProdScore">—</strong>
-          <small class="dash-kpi-sub" id="dashProdSub"
-            >Share of productive time</small
-          >
-        </div>
-        <div class="dash-kpi">
-          <span class="dash-card-label"><i aria-hidden="true" class="lucide-icon lucide-timer"></i> Focus sessions</span>
-          <strong class="dash-kpi-val" id="dashPomoCount">0</strong>
-          <small class="dash-kpi-sub" id="dashPomoSub">Completed today</small>
-        </div>
-        <div class="dash-kpi">
-          <span class="dash-card-label"><i aria-hidden="true" class="lucide-icon lucide-clock"></i> Peak hour</span>
-          <strong class="dash-kpi-val" id="dashPeakHour">—</strong>
-          <small class="dash-kpi-sub">Most active browsing hour</small>
-        </div>
-        <div class="dash-kpi">
-          <span class="dash-card-label"><i aria-hidden="true" class="lucide-icon lucide-globe"></i> Sites visited</span>
-          <strong class="dash-kpi-val" id="dashSiteCount">0</strong>
-          <small class="dash-kpi-sub" id="dashVisits"></small>
-        </div>
-      </section>
-
-      <section class="dash-grid">
-        <div class="dash-card">
-          <div class="dash-card-head">
-            <h2 class="dash-card-label">Sites today</h2>
-            <select id="siteCategory" aria-label="Filter sites by category">
-              <option value="all">All categories</option>
-              <option value="productive">Productive</option>
-              <option value="neutral">Neutral</option>
-              <option value="distracting">Distracting</option>
-            </select>
-          </div>
-          <div id="dashSiteList" class="dash-site-list"></div>
+          </section>
+          <section class="dash-kpi-row">
+            <div class="dash-kpi">
+              <span class="dash-card-label"><i aria-hidden="true" class="lucide-icon lucide-target"></i> Productivity</span>
+              <strong class="dash-kpi-val" id="dashProdScore">—</strong>
+              <small class="dash-kpi-sub" id="dashProdSub"
+                >Share of productive time</small
+              >
+            </div>
+            <div class="dash-kpi">
+              <span class="dash-card-label"><i aria-hidden="true" class="lucide-icon lucide-timer"></i> Focus sessions</span>
+              <strong class="dash-kpi-val" id="dashPomoCount">0</strong>
+              <small class="dash-kpi-sub" id="dashPomoSub">Completed today</small>
+            </div>
+            <div class="dash-kpi">
+              <span class="dash-card-label"><i aria-hidden="true" class="lucide-icon lucide-clock"></i> Peak hour</span>
+              <strong class="dash-kpi-val" id="dashPeakHour">—</strong>
+              <small class="dash-kpi-sub">Most active browsing hour</small>
+            </div>
+            <div class="dash-kpi">
+              <span class="dash-card-label"><i aria-hidden="true" class="lucide-icon lucide-globe"></i> Sites visited</span>
+              <strong class="dash-kpi-val" id="dashSiteCount">0</strong>
+              <small class="dash-kpi-sub" id="dashVisits"></small>
+            </div>
+          </section>
+          <section class="dash-card">
+            <div class="dash-card-head">
+              <h2 class="dash-card-label">Top sites today</h2>
+              <button id="viewSites">View all sites <i aria-hidden="true" class="lucide-icon lucide-arrow-right"></i></button>
+            </div>
+            <div id="topSites"></div>
+          </section>
         </div>
 
-        <div class="dash-card">
-          <div class="dash-card-head">
-            <h2 class="dash-card-label">Hourly activity</h2>
-            <span id="hourPeak"></span>
-          </div>
-          <div class="dash-hour-chart-wrap">
-            <canvas id="dashHourlyChart"></canvas>
-          </div>
-          <div id="categoryTrack"></div>
-          <div id="categoryTimes"></div>
-        </div>
-      </section>
-
-      <section class="dash-grid">
-        <div class="dash-card">
-          <div class="dash-card-head">
-            <h2 class="dash-card-label">Last 35 days</h2>
-            <span id="activeCount"></span>
-          </div>
-          <div id="weekdayLabels"></div>
-          <div
-            class="heatmap-grid"
-            id="dashHeatmap"
-            style="grid-template-columns: repeat(7, 1fr)"
-          ></div>
-          <div class="heatmap-legend" style="margin-top: 10px">
-            Less
-            <span class="heatmap-swatch s0"></span>
-            <span class="heatmap-swatch s1"></span>
-            <span class="heatmap-swatch s2"></span>
-            <span class="heatmap-swatch s3"></span>
-            <span class="heatmap-swatch s4"></span>
-            More
-          </div>
+        <div id="panel-sites" role="tabpanel" aria-labelledby="tab-sites" tabindex="0" hidden>
+          <section class="dash-card">
+            <div class="dash-card-head">
+              <h2 class="dash-card-label">Browsing by site</h2>
+              <div class="period-row" role="group" aria-label="Site activity period">
+                <button class="period-btn active" data-range="1" aria-pressed="true">Today</button>
+                <button class="period-btn" data-range="7" aria-pressed="false">7 days</button>
+                <button class="period-btn" data-range="30" aria-pressed="false">30 days</button>
+              </div>
+            </div>
+            <div class="site-tools">
+              <label class="search-domain"><i aria-hidden="true" class="lucide-icon lucide-search"></i>
+                <input id="domainQuery" type="search" placeholder="Search sites" aria-label="Search sites" />
+              </label>
+              <select id="siteCategory" aria-label="Filter sites by category">
+                <option value="all">All categories</option>
+                <option value="productive">Productive</option>
+                <option value="neutral">Neutral</option>
+                <option value="distracting">Distracting</option>
+              </select>
+              <span id="siteSummary"></span>
+            </div>
+            <div id="dashSiteList"></div>
+          </section>
         </div>
 
-        <div class="dash-card">
-          <div class="dash-card-head">
-            <h2 class="dash-card-label">Milestones</h2>
-            <span id="milestoneCount"></span>
-          </div>
-          <div class="milestone-row" id="dashMilestones"></div>
+        <div id="panel-trends" role="tabpanel" aria-labelledby="tab-trends" tabindex="0" hidden>
+          <section class="dash-week-card">
+            <div class="dash-card-head">
+              <h2 class="dash-card-label">Daily usage</h2>
+              <div class="period-row">
+                <button class="period-btn active" data-days="7" aria-pressed="true">7 days</button>
+                <button class="period-btn" data-days="30" aria-pressed="false">30 days</button>
+              </div>
+            </div>
+            <div class="period-summary" id="periodSummary"></div>
+            <div class="dash-week-chart-wrap">
+              <canvas id="weekChart"></canvas>
+            </div>
+          </section>
+          <section class="dash-grid">
+            <div class="dash-card">
+              <div class="dash-card-head">
+                <h2 class="dash-card-label">Last 35 days</h2>
+                <span id="activeCount"></span>
+              </div>
+              <div id="weekdayLabels"></div>
+              <div
+                class="heatmap-grid"
+                id="dashHeatmap"
+                style="grid-template-columns: repeat(7, 1fr)"
+              ></div>
+              <div class="heatmap-legend" style="margin-top: 10px">
+                Less
+                <span class="heatmap-swatch s0"></span>
+                <span class="heatmap-swatch s1"></span>
+                <span class="heatmap-swatch s2"></span>
+                <span class="heatmap-swatch s3"></span>
+                <span class="heatmap-swatch s4"></span>
+                More
+              </div>
+            </div>
+
+            <div class="dash-card">
+              <div class="dash-card-head">
+                <h2 class="dash-card-label">Milestones</h2>
+                <span id="milestoneCount"></span>
+              </div>
+              <div class="milestone-row" id="dashMilestones"></div>
+            </div>
+          </section>
         </div>
-      </section>
+      </main>
     </div>
 
     <script type="module" src="./dashboard.js"></script>

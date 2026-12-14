@@ -12,25 +12,6 @@
       .replace(/[\/?#].*$/, "")
       .replace(/^www\./, "");
 
-  function letterTile(d) {
-    const letter = (d.replace(/^www\./, "")[0] || "?").toUpperCase();
-    let h = 0;
-    for (const c of d) h = (h * 31 + c.charCodeAt(0)) % 360;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="hsl(${h},38%,42%)"/><text x="16" y="21.5" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#fff">${letter}</text></svg>`;
-    return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
-  }
-  document.addEventListener(
-    "error",
-    (e) => {
-      const img = e.target;
-      if (!(img instanceof HTMLImageElement) || img.dataset.fb) return;
-      if (!img.src.includes("google.com/s2/favicons")) return;
-      img.dataset.fb = "1";
-      img.src = letterTile(new URL(img.src).searchParams.get("domain") || "?");
-    },
-    true,
-  );
-
   let toastTimer;
   function toast(msg, isError = false) {
     const t = $("#toast");
@@ -207,8 +188,8 @@
     }
     if (verb === "focus") {
       const m = parseInt(rest[0], 10) || 25;
-      const clamped = Math.min(Math.max(m, 15), 60);
-      const snap = [15, 25, 45, 60].reduce((a, b) =>
+      const clamped = Math.min(Math.max(m, 5), 60);
+      const snap = [5, 15, 25, 45, 60].reduce((a, b) =>
         Math.abs(b - clamped) < Math.abs(a - clamped) ? b : a,
       );
       return {
@@ -498,6 +479,7 @@
     async function openRow(box, domain) {
       listEl.querySelectorAll(".site-usage-box.open").forEach((b) => {
         b.classList.remove("open");
+        b.querySelector(".row-toggle")?.setAttribute("aria-expanded", "false");
         b.querySelector(".row-actions")?.remove();
       });
       const norm = cleanDomain(domain);
@@ -514,7 +496,7 @@
       const label =
         (st.siteLabels || {})[domain] ||
         (st.siteLabels || {})[norm] ||
-        "neutral";
+        box.dataset.label || "neutral";
       const btn = (act, v, text, on, cls = "") =>
         `<button class="ra-btn ${cls} ${on ? "on" : ""}" data-act="${act}" data-v="${v}">${text}</button>`;
 
@@ -532,7 +514,9 @@
             ${btn("ignore", "", "Ignore", false, "danger")}
           </div>
         </div>`;
+      if (domain !== openDomain || !box.isConnected) return;
       box.classList.add("open");
+      box.querySelector(".row-toggle")?.setAttribute("aria-expanded", "true");
       box.insertAdjacentHTML("beforeend", html);
     }
 
@@ -576,10 +560,12 @@
       if (openDomain === domain) {
         openDomain = null;
         box.classList.remove("open");
+        box.querySelector(".row-toggle")?.setAttribute("aria-expanded", "false");
         box.querySelector(".row-actions")?.remove();
       } else {
         openDomain = domain;
         await openRow(box, domain);
+        box.scrollIntoView({ block: "nearest" });
       }
     });
 

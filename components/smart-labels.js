@@ -1,5 +1,5 @@
 export const ACCENT_PRESETS = {
-  indigo: { name: "Indigo", hex: "#5b4bf0", darkHex: "#8b7dff" },
+  indigo: { name: "Indigo", hex: "#5b4bf0", darkHex: "#91afff" },
   emerald: { name: "Emerald", hex: "#0d9488", darkHex: "#2dd4bf" },
   rose: { name: "Rose", hex: "#e11d48", darkHex: "#fb7185" },
   amber: { name: "Amber", hex: "#d97706", darkHex: "#fbbf24" },

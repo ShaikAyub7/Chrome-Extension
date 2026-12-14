@@ -5,7 +5,7 @@ export const Dashboard = (() => {
       label: "Site Breakdown Chart",
       selector: ".graph-container",
     },
-    { id: "heatmap", label: "35-Day Heatmap", selector: ".heatmap-card" },
+    { id: "heatmap", label: "Weekly streak on Overview", selector: ".heatmap-card" },
     {
       id: "quick-stats",
       label: "Today's Quick Stats",

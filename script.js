@@ -1,3 +1,6 @@
+import { chartScale } from "./components/chart-scale.js";
+import { focusProgress } from "./components/focus-progress.js";
+import { logoUrl, handleIconError } from "./components/site-icons.js";
 import {
   ACCENT_PRESETS,
   applyAppearance,
@@ -9,8 +12,8 @@ import {
 } from "./components/smart-labels.js";
 
 document.addEventListener("DOMContentLoaded", () => {
+  document.addEventListener("error", handleIconError, true);
   let current = dayjs();
-  let chartInstance = null;
   let analyticsChart = null;
   let hourlyChartInstance = null;
   let analyticsPeriod = 7;
@@ -20,16 +23,11 @@ document.addEventListener("DOMContentLoaded", () => {
   let pomoTotalSec = 25 * 60;
   let pomoInterval = null;
   let pomoRunning = false;
+  const quickFocus = document.getElementById("quickFocus");
+  const goal = document.getElementById("focusGoal");
 
-  const COLORS = [
-    "#5b4bf0",
-    "#38bdf8",
-    "#34d399",
-    "#fbbf24",
-    "#fb923c",
-    "#f472b6",
-    "#94a3b8",
-  ];
+  let lastSummarySig = "";
+  const expandedNotifs = new Set();
 
   initApp();
 
@@ -41,6 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
     setupSlider();
     setupCalendar();
     setupSiteControls();
+    setupDailyTabs();
     setupDeleteBtn();
     setupAnalyticsControls();
     setupFocusHandlers();
@@ -124,6 +123,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function markActiveAppearance(theme, accent) {
+    document.documentElement.dataset.accent = accent;
     document.querySelectorAll("#themeSeg .theme-seg-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.theme === theme);
     });
@@ -158,6 +158,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ?.addEventListener("click", openDash);
     document.getElementById("brandBtn")?.addEventListener("click", () => {
       document.querySelector('.tab-btn[data-tab="summary"]')?.click();
+      document.getElementById("overviewTab").click();
     });
 
     const tabButtons = document.querySelectorAll(".tab-btn");
@@ -178,6 +179,7 @@ document.addEventListener("DOMContentLoaded", () => {
           ?.classList.remove("hidden");
 
         const isSummary = btn.dataset.tab === "summary";
+        quickFocus.hidden = btn.dataset.tab === "focus";
         const title = document.getElementById("sectionTitle");
         title.textContent = btn.textContent.trim();
         title.classList.toggle("hidden", isSummary);
@@ -190,6 +192,58 @@ document.addEventListener("DOMContentLoaded", () => {
         if (btn.dataset.tab === "focus") renderFocus();
         if (btn.dataset.tab === "settings") renderSettings();
       });
+    });
+  }
+
+  function setupDailyTabs() {
+    const tabs = [...document.querySelectorAll(".today-tabs [role=tab]")];
+    const search = document.getElementById("siteSearchInput");
+
+    function activate(tab) {
+      tabs.forEach((button) => {
+        const active = button === tab;
+        button.setAttribute("aria-selected", String(active));
+        button.tabIndex = active ? 0 : -1;
+        document.getElementById(button.getAttribute("aria-controls")).hidden = !active;
+      });
+      document.querySelector(".stage-body").scrollTop = 0;
+      tab.focus({ preventScroll: true });
+    }
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => activate(tab));
+      tab.addEventListener("keydown", (event) => {
+        const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 }[event.key];
+        if (!Number.isInteger(next)) return;
+        event.preventDefault();
+        activate(tabs[(next + tabs.length) % tabs.length]);
+      });
+    });
+
+    function openSites(domain = "") {
+      document.getElementById("categoryFilter").value = "all";
+      search.value = domain;
+      search.dispatchEvent(new Event("input"));
+      document.getElementById("tabUrls").scrollTop = 0;
+      activate(document.getElementById("sitesTab"));
+    }
+
+    document.getElementById("allSites").addEventListener("click", () => openSites());
+    document.getElementById("topPreview").addEventListener("click", (event) => {
+      const row = event.target.closest("button");
+      if (row) openSites(row.dataset.site);
+    });
+    document.getElementById("historyToggle").addEventListener("click", () => {
+      activate(document.getElementById("historyTab"));
+    });
+    document.getElementById("heatmapGrid").addEventListener("click", (event) => {
+      const day = event.target.closest("button");
+      if (!day) return;
+      const calendar = document.getElementById("calendarInput");
+      search.value = "";
+      calendar.value = day.dataset.date;
+      calendar.dispatchEvent(new Event("change"));
+      activate(document.getElementById("overviewTab"));
     });
   }
 
@@ -256,8 +310,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function setupSiteControls() {
     const sortSel = document.getElementById("siteSortSelect");
-    const searchToggle = document.getElementById("siteSearchToggle");
-    const searchWrap = document.getElementById("siteSearchWrap");
     const searchInp = document.getElementById("siteSearchInput");
 
     chrome.storage.local.get("siteSortMode", ({ siteSortMode }) => {
@@ -269,14 +321,8 @@ document.addEventListener("DOMContentLoaded", () => {
       renderSummary(current.format("ddd MMM DD YYYY"));
     });
 
-    searchToggle?.addEventListener("click", () => {
-      searchWrap?.classList.toggle("hidden");
-      if (!searchWrap?.classList.contains("hidden")) {
-        searchInp?.focus();
-      } else if (searchInp) {
-        searchInp.value = "";
-        renderSummary(current.format("ddd MMM DD YYYY"));
-      }
+    document.getElementById("categoryFilter").addEventListener("change", () => {
+      renderSummary(current.format("ddd MMM DD YYYY"));
     });
 
     searchInp?.addEventListener("input", () => {
@@ -308,9 +354,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  let lastSummarySig = "";
-  let lastHeatmapTick = 0;
-
   function renderSummary(dateKey) {
     const selDateEl = document.getElementById("selectedDate");
     if (selDateEl) selDateEl.textContent = dateKey;
@@ -329,6 +372,7 @@ document.addEventListener("DOMContentLoaded", () => {
         "siteSortMode",
       ],
       (data) => {
+        if (current.format("ddd MMM DD YYYY") !== dateKey) return;
         const tabData = data[dateKey] || {};
         const defaultLimitHours = data.dailyLimitHours || 6;
         const limitHours = current.isSame(dayjs(), "day")
@@ -382,14 +426,13 @@ document.addEventListener("DOMContentLoaded", () => {
             urlList.innerHTML = `<p class="empty-note">Nothing tracked for ${dayLabel().toLowerCase()} yet.</p>`;
           }
           if (totalDom) totalDom.textContent = "0";
+          document.getElementById("siteTimeSum").textContent = "";
           updateLimitUI(0, limitHours);
-          renderStreakBadge(0, defaultLimitHours);
-          renderPieChart([], []);
-          renderHeatmap();
+          renderHistory(defaultLimitHours);
+          renderSiteChart([], 0);
+          renderPreview([], 0);
           return;
         }
-
-        if (totalDom) totalDom.textContent = String(allDomains.length);
 
         const searchQ = (
           document.getElementById("siteSearchInput")?.value || ""
@@ -401,10 +444,16 @@ document.addEventListener("DOMContentLoaded", () => {
           document.getElementById("siteSortSelect")?.value ||
           "time";
 
-        let entries = Object.entries(filtered);
-        if (searchQ) {
-          entries = entries.filter(([d]) => d.toLowerCase().includes(searchQ));
-        }
+        const category = document.getElementById("categoryFilter").value;
+        const entries = Object.entries(filtered).filter(([domain]) =>
+          domain.toLowerCase().includes(searchQ) &&
+          (category === "all" || getEffectiveLabel(domain, userLabels, autoCat) === category)
+        );
+        if (totalDom) totalDom.textContent = searchQ || category !== "all"
+          ? entries.length + " / " + allDomains.length
+          : String(allDomains.length);
+        const matchedMs = entries.reduce((sum, [, site]) => sum + (site.runtime || 0), 0);
+        document.getElementById("siteTimeSum").textContent = fmtMs(matchedMs) + " total";
 
         if (sortMode === "sessions") {
           entries.sort((a, b) => (b[1].sessions || 1) - (a[1].sessions || 1));
@@ -414,11 +463,11 @@ document.addEventListener("DOMContentLoaded", () => {
           entries.sort((a, b) => (b[1].runtime || 0) - (a[1].runtime || 0));
         }
 
-        const limitMs = limitHours * 3600000;
         const sig = JSON.stringify({
           dateKey,
           sortMode,
           searchQ,
+          category,
           domains: entries.map(([d]) => d),
           limits,
           blocked,
@@ -433,120 +482,70 @@ document.addEventListener("DOMContentLoaded", () => {
             entries.length &&
           entries.length > 0;
 
-        if (canPatchInPlace) {
-          const rows = urlList.querySelectorAll(".site-usage-box");
-          entries.forEach(([domain, info], i) => {
-            const row = rows[i];
-            if (!row) return;
-            const runtime = info.runtime || 0;
-            const sessions = info.sessions || 1;
-            const sharePct =
-              total > 0 ? Math.round((runtime / total) * 100) : 0;
-            const barPct =
-              limitMs > 0
-                ? Math.min(Math.round((runtime / limitMs) * 100), 100)
-                : 0;
-            const capMin = findSiteLimit(domain, limits);
-            const usedMin = Math.floor(runtime / 60000);
-            const capOver = capMin > 0 && usedMin >= capMin;
-
-            const durEl = row.querySelector(".site-duration");
-            if (durEl) durEl.textContent = fmtMs(runtime);
-            const capEl = row.querySelector(".site-cap-pill");
-            if (capEl && capMin) {
-              capEl.textContent = `${usedMin}/${capMin}m`;
-              capEl.classList.toggle("over", capOver);
-            }
-            const fillEl = row.querySelector(".site-bar-fill");
-            if (fillEl) {
-              fillEl.style.width = `${capMin ? Math.min(Math.round((usedMin / capMin) * 100), 100) : barPct}%`;
-              fillEl.classList.toggle("over", capOver);
-            }
-            const sessEl = row.querySelector(".site-sessions");
-            if (sessEl)
-              sessEl.textContent = `${sessions} session${sessions === 1 ? "" : "s"}`;
-            const pctEl = row.querySelector(".site-percent");
-            if (pctEl) pctEl.textContent = `${sharePct}% of day`;
-          });
-        } else if (urlList) {
+        if (urlList && !canPatchInPlace) {
           lastSummarySig = sig;
           urlList.innerHTML = entries.length
-            ? entries
-                .map(([domain, info]) => {
-                  const runtime = info.runtime || 0;
-                  const sessions = info.sessions || 1;
-                  const sharePct =
-                    total > 0 ? Math.round((runtime / total) * 100) : 0;
-                  const barPct =
-                    limitMs > 0
-                      ? Math.min(Math.round((runtime / limitMs) * 100), 100)
-                      : 0;
-                  const cat = getEffectiveLabel(domain, userLabels, autoCat);
-                  const capMin = findSiteLimit(domain, limits);
-                  const usedMin = Math.floor(runtime / 60000);
-                  const capOver = capMin > 0 && usedMin >= capMin;
-                  const isBlocked = blocked.some((b) =>
-                    domainMatches(domain, b),
-                  );
-                  const safeDom = escapeHtml(domain);
-                  const short =
-                    domain.length > 26 ? domain.slice(0, 26) + "…" : domain;
-
-                  return `
-                  <div class="site-usage-box">
-                    <img src="${logoUrl(domain)}" class="site-logo" alt=""/>
-                    <div style="flex:1;min-width:0">
-                      <div class="site-info">
-                        <div class="site-meta">
-                          <span class="cat-dot ${cat}" title="${cat}"></span>
-                          <div class="site-domain">
-                            <a href="https://${safeDom}" target="_blank" title="${safeDom}">${escapeHtml(short)}</a>
-                          </div>
+            ? entries.map(([domain]) => {
+                const cat = escapeHtml(getEffectiveLabel(domain, userLabels, autoCat));
+                const cap = findSiteLimit(domain, limits);
+                const isBlocked = blocked.some((b) => domainMatches(domain, b));
+                const safe = escapeHtml(domain);
+                return `
+                  <div class="site-usage-box" data-site="${safe}" data-label="${cat}">
+                    <div class="site-columns">
+                      <div class="site-meta">
+                        <img src="${logoUrl(domain)}" class="site-logo" alt=""/>
+                        <div class="site-domain">
+                          <a href="https://${safe}" target="_blank" rel="noopener" title="${safe}">${escapeHtml(normalizeDomain(domain))}</a>
                         </div>
-                        <div class="site-badges">
-                          ${isBlocked ? '<i aria-hidden="true" class="lucide-icon lucide-shield-half site-lock-icon" title="Blocked in focus"></i>' : ""}
-                          ${capMin ? `<span class="site-cap-pill ${capOver ? "over" : ""}">${usedMin}/${capMin}m</span>` : ""}
-                          <span class="site-duration">${fmtMs(runtime)}</span>
-                        </div>
+                        ${isBlocked ? '<i class="lucide-icon lucide-shield-half site-lock-icon" title="Blocked in focus"></i>' : ""}
+                        ${cap ? '<span class="site-cap-pill" title="Daily limit"></span>' : ""}
                       </div>
-                      <div class="site-progress">
-                        <div class="site-bar"><div class="site-bar-fill ${capOver ? "over" : ""}" style="width:${capMin ? Math.min(Math.round((usedMin / capMin) * 100), 100) : barPct}%"></div></div>
+                      <span class="site-kind"><span class="cat-dot ${cat}"></span>${cat}</span>
+                      <span class="site-sessions"></span>
+                      <div class="day-share">
+                        <div class="site-bar"><div class="site-bar-fill"></div></div>
+                        <span class="site-percent"></span>
                       </div>
-                      <div class="site-row-bottom">
-                        <span class="site-sessions">${sessions} session${sessions === 1 ? "" : "s"}</span>
-                        <span class="site-percent">${sharePct}% of day</span>
-                      </div>
+                      <strong class="site-duration"></strong>
+                      <button type="button" class="row-toggle" aria-label="Manage ${safe}" aria-expanded="false">
+                        <i class="lucide-icon lucide-chevron-down" aria-hidden="true"></i>
+                      </button>
                     </div>
                   </div>`;
-                })
-                .join("")
-            : `<p class="empty-note">No matching domains.</p>`;
-
+              }).join("")
+            : '<p class="empty-note">No matching sites. Try another name or category.</p>';
           urlList.scrollTop = prevScroll;
         }
 
-        const sortedAll = Object.entries(filtered).sort(
-          (a, b) => (b[1].runtime || 0) - (a[1].runtime || 0),
-        );
-        const top6 = sortedAll.slice(0, 6);
-        const restMs = sortedAll
-          .slice(6)
-          .reduce((s, [, v]) => s + (v.runtime || 0), 0);
-        const chartLabels = top6.map(([d]) => normalizeDomain(d));
-        const chartData = top6.map(([, v]) => (v.runtime || 0) / 60000);
-        if (restMs > 0) {
-          chartLabels.push("Other");
-          chartData.push(restMs / 60000);
-        }
+        // Keep values attached to the domain even after a custom reorder.
+        urlList?.querySelectorAll(".site-usage-box").forEach((row) => {
+          const domain = row.dataset.site;
+          const info = filtered[domain];
+          if (!info) return;
+          const runtime = info.runtime || 0;
+          const share = total ? runtime / total * 100 : 0;
+          row.querySelector(".site-duration").textContent = fmtMs(runtime);
+          row.querySelector(".site-sessions").textContent = info.sessions || 1;
+          row.querySelector(".site-percent").textContent = formatShare(share);
+          row.querySelector(".site-bar-fill").style.width = share + "%";
+          const capEl = row.querySelector(".site-cap-pill");
+          if (capEl) {
+            const cap = findSiteLimit(domain, limits);
+            capEl.textContent = Math.floor(runtime / 60000) + "/" + cap + "m";
+            capEl.classList.toggle("over", runtime >= cap * 60000);
+          }
+        });
+
+        const sortedAll = Object.entries(filtered)
+          .filter(([, site]) => site.runtime > 0)
+          .sort((a, b) => b[1].runtime - a[1].runtime);
 
         document.querySelector(".totalTimeDisplay").textContent = fmtMs(total);
         updateLimitUI(total, limitHours);
-        renderStreakBadge(total, defaultLimitHours);
-        renderPieChart(chartLabels, chartData);
-        if (Date.now() - lastHeatmapTick > 10000) {
-          lastHeatmapTick = Date.now();
-          renderHeatmap();
-        }
+        renderHistory(defaultLimitHours);
+        renderSiteChart(sortedAll, total);
+        renderPreview(sortedAll, total);
       },
     );
   }
@@ -554,9 +553,24 @@ document.addEventListener("DOMContentLoaded", () => {
   function updateHeroMix(p, n, d, total) {
     const mix = document.getElementById("heroMix");
     mix.hidden = !total;
-    for (const [id, ms] of [["mixProd", p], ["mixNeut", n], ["mixDist", d]]) {
-      document.getElementById(id).textContent = total ? Math.round(ms / total * 100) + "%" : "";
+    const percentages = roundedShares([p, n, d], total);
+    ["mixProd", "mixNeut", "mixDist"].forEach((id, i) => {
+      document.getElementById(id).textContent = percentages[i] + "%";
+    });
+  }
+
+  // Allocate leftover percentage points to the largest fractional shares.
+  function roundedShares(values, total) {
+    const exact = values.map((ms) => total ? ms * 100 / total : 0);
+    const result = exact.map(Math.floor);
+    const leftover = 100 - result.reduce((sum, n) => sum + n, 0);
+    if (total) {
+      exact.map((n, i) => ({ i, fraction: n - result[i] }))
+        .sort((a, b) => b.fraction - a.fraction)
+        .slice(0, leftover)
+        .forEach(({ i }) => result[i]++);
     }
+    return result;
   }
 
   function updateQuickStats(totalMs, sessions, hourlyDay) {
@@ -578,6 +592,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function updateLimitUI(ms, limitHours) {
     const limitMs = limitHours * 3600000;
+    const status = document.getElementById("goalStatus");
+    status.textContent = ms > limitMs ? "Over limit" : ms === limitMs ? "Limit reached" : "On track";
+    status.className = "goal-status " + (ms >= limitMs ? "over" : "on-track");
     const rawPct = limitMs > 0 ? Math.round((ms / limitMs) * 100) : 0;
 
     const h = Math.floor(limitHours);
@@ -622,109 +639,84 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  function renderPieChart(labels, data) {
-    const ctx = document.getElementById("myChart")?.getContext("2d");
-    if (!ctx) return;
+  function formatShare(percent) {
+    return percent > 0 && percent < 1 ? "<1%" : Math.round(percent) + "%";
+  }
 
-    const hasData = data.length > 0 && data.some((v) => v > 0);
+  function renderPreview(sites, total) {
+    const preview = document.getElementById("topPreview");
+    const top = sites.slice(0, 5);
+    if (!top.length) {
+      preview.innerHTML = '<p class="empty-note">No activity recorded for this day.</p>';
+      return;
+    }
+    if (preview.querySelectorAll("button").length !== top.length) {
+      preview.replaceChildren(...top.map(() => {
+        const row = document.createElement("button");
+        row.className = "preview-site";
+        row.innerHTML = `
+          <img alt="" class="site-logo">
+          <span class="preview-name"></span>
+          <strong></strong>
+          <span class="site-bar"><span class="site-bar-fill"></span></span>
+          <span class="preview-share"></span>`;
+        return row;
+      }));
+    }
+    top.forEach(([domain, site], i) => {
+      const row = preview.children[i];
+      if (row.dataset.site !== domain) {
+        row.dataset.site = domain;
+        const logo = row.querySelector("img");
+        logo.src = logoUrl(domain);
+        row.querySelector(".preview-name").textContent = normalizeDomain(domain);
+        row.title = "View " + domain + " in Sites";
+      }
+      const percent = site.runtime / total * 100;
+      row.querySelector(".site-bar-fill").style.width = percent + "%";
+      row.querySelector(".preview-share").textContent = formatShare(percent);
+      row.querySelector("strong").textContent = fmtMs(site.runtime);
+    });
+  }
+
+  function renderSiteChart(sites, total) {
     const legend = document.getElementById("siteLegend");
-    const total = data.reduce((sum, value) => sum + value, 0);
+    const ring = document.querySelector(".site-ring");
+    const rows = sites.slice(0, sites.length > 4 ? 3 : 4)
+      .map(([domain, site]) => [normalizeDomain(domain), site.runtime]);
+    if (sites.length > 4) {
+      rows.push(["Other", sites.slice(3).reduce((sum, [, site]) => sum + site.runtime, 0)]);
+    }
+
+    document.getElementById("chartTime").textContent =
+      total < 3600000 ? fmtMs(total) : fmtMsShort(total);
     legend.replaceChildren();
-    if (!hasData) legend.textContent = "No activity yet";
-    const topLabels = hasData ? labels.slice(0, 4) : [];
-    topLabels.forEach((label, i) => {
+    if (!total) legend.textContent = "No activity yet";
+    const percentages = roundedShares(rows.map(([, ms]) => ms), total);
+    const segments = [];
+    let offset = 0;
+    rows.forEach(([label, ms], index) => {
+      const color = "var(--slice-" + index + ")";
+      const percent = ms / total * 100;
       const row = document.createElement("div");
       const name = document.createElement("span");
       const share = document.createElement("strong");
       name.textContent = label;
-      name.title = label;
-      share.textContent = total ? Math.round(data[i] / total * 100) + "%" : "0%";
-      row.style.setProperty("--slice", COLORS[i]);
+      row.title = label + " · " + fmtMs(ms);
+      share.textContent = percentages[index] ? percentages[index] + "%" : "<1%";
+      row.style.setProperty("--slice", color);
       row.append(name, share);
       legend.append(row);
+      const end = offset + percent;
+      segments.push(color + " " + offset + "% " + end + "%");
+      offset = end;
     });
-    if (
-      chartInstance &&
-      hasData &&
-      chartInstance.data.labels.join(",") === labels.join(",")
-    ) {
-      chartInstance.data.datasets[0].data = data;
-      chartInstance.update("none");
-      return;
-    }
-
-    if (chartInstance) chartInstance.destroy();
-
-    const styles = getComputedStyle(document.documentElement);
-    const panelBg = styles.getPropertyValue("--bg-panel").trim() || "#fff";
-    const textPrim = styles.getPropertyValue("--text-primary").trim() || "#111";
-    const muted = styles.getPropertyValue("--bar-bg").trim() || "#e9ebf1";
-
-    const colors = hasData
-      ? labels.map((_, i) => COLORS[i % COLORS.length])
-      : [muted];
-
-    chartInstance = new Chart(ctx, {
-      type: "doughnut",
-      data: {
-        labels: hasData ? labels : ["No data"],
-        datasets: [
-          {
-            data: hasData ? data : [1],
-            backgroundColor: colors,
-            borderWidth: hasData ? 1.5 : 0,
-            borderRadius: hasData ? 4 : 0,
-            borderColor: panelBg,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        animation: false,
-        maintainAspectRatio: false,
-        cutout: "73%",
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            enabled: hasData,
-            callbacks: {
-              label: (t) => {
-                return `${t.label}: ${fmtMsShort(Math.round(t.raw * 60000))}`;
-              },
-            },
-          },
-        },
-      },
-      plugins: [
-        {
-          id: "center",
-          beforeDraw(chart) {
-            const {
-              width,
-              chartArea: { top, bottom },
-            } = chart;
-            chart.ctx.save();
-            const tot = hasData
-              ? chart.data.datasets[0].data.reduce((a, b) => a + b, 0)
-              : 0;
-            const totalMs = Math.round(tot * 60000);
-            chart.ctx.font = "600 11px Segoe UI, Inter, sans-serif";
-            chart.ctx.fillStyle = textPrim;
-            chart.ctx.textAlign = "center";
-            chart.ctx.textBaseline = "middle";
-            chart.ctx.fillText(
-              fmtMsShort(totalMs),
-              width / 2,
-              (top + bottom) / 2,
-            );
-            chart.ctx.restore();
-          },
-        },
-      ],
-    });
+    ring.style.background = segments.length > 1
+      ? "conic-gradient(" + segments.join(",") + ")"
+      : total ? "var(--slice-0)" : "var(--bar-bg)";
   }
 
-  function renderHeatmap() {
+  function renderHistory(limitHours) {
     const grid = document.getElementById("heatmapGrid");
     if (!grid) return;
     const keys = getLastNDayKeys(35).reverse();
@@ -735,24 +727,48 @@ document.addEventListener("DOMContentLoaded", () => {
           .filter(([d]) => !ignored.some((ig) => domainMatches(d, ig)))
           .reduce((s, [, v]) => s + (v.runtime || 0), 0),
       );
+      const limitMs = limitHours * 3600000;
+      const streak = computeStreakFromData(keys.slice().reverse(), data, ignored, limitMs);
+      document.getElementById("streakBadge").textContent = streakLabel(streak);
+      document.getElementById("streakWeek").innerHTML = keys.slice(-7).map((key, i) => {
+        const date = dayjs(key);
+        const ms = totals[totals.length - 7 + i];
+        const state = !ms ? "empty" : ms <= limitMs ? "met" : "missed";
+        const icon = !ms ? "minus" : ms <= limitMs ? "check" : "x";
+        const info = !ms ? "No activity" : ms <= limitMs ? "Within limit" : "Over limit";
+        const tip = date.format("MMM D") + " · " + info + " · " + fmtMsShort(ms);
+        return `<div class="week-day ${state}" title="${tip}" role="img" aria-label="${tip}">
+          <i aria-hidden="true" class="lucide-icon lucide-${icon}"></i>
+          <span>${i === 6 ? "Today" : date.format("ddd")}</span></div>`;
+      }).join("");
+      const dates = keys.map((key) => dayjs(key));
+      document.getElementById("historyRange").textContent =
+        dates[0].format("MMM D") + " – " + dates.at(-1).format("MMM D, YYYY");
+      document.getElementById("historyTotal").textContent = fmtMsShort(totals.reduce((sum, n) => sum + n, 0));
+      document.getElementById("historyDays").textContent = totals.filter(Boolean).length + " / 35";
+      document.getElementById("historyStreak").textContent =
+        (streak === 35 ? "35+" : streak) + (streak === 1 ? " day" : " days");
       const max = Math.max(...totals, 1);
-      grid.innerHTML = keys
-        .map((k, i) => {
-          const ms = totals[i];
-          const lv =
-            ms === 0
-              ? 0
-              : ms < max * 0.25
-                ? 1
-                : ms < max * 0.5
-                  ? 2
-                  : ms < max * 0.75
-                    ? 3
-                    : 4;
-          const tip = `${dayjs(k, "ddd MMM DD YYYY").format("MMM D")}: ${fmtMsShort(ms)}`;
-          return `<div class="heatmap-cell s${lv}" data-tip="${tip}" title="${tip}"></div>`;
-        })
-        .join("");
+      if (grid.dataset.end !== keys.at(-1)) {
+        grid.dataset.end = keys.at(-1);
+        document.getElementById("weekHeadings").innerHTML = dates.slice(0, 7)
+          .map((day) => "<span>" + day.format("ddd") + "</span>").join("");
+        grid.replaceChildren(...dates.map((day) => {
+          const button = document.createElement("button");
+          button.dataset.date = day.format("YYYY-MM-DD");
+          button.innerHTML = "<strong>" + day.format(day.date() === 1 ? "MMM D" : "D") + "</strong><small></small>";
+          return button;
+        }));
+      }
+      dates.forEach((day, i) => {
+        const button = grid.children[i];
+        const ms = totals[i];
+        const duration = ms ? fmtMsShort(ms) : "—";
+        button.className = "history-day s" + (ms ? Math.ceil(ms / max * 4) : 0);
+        button.setAttribute("aria-pressed", String(current.isSame(day, "day")));
+        button.setAttribute("aria-label", day.format("MMMM D, YYYY") + ", " + (ms ? duration : "no activity"));
+        button.lastElementChild.textContent = duration;
+      });
     });
   }
 
@@ -775,24 +791,9 @@ document.addEventListener("DOMContentLoaded", () => {
     return streak;
   }
 
-  function renderStreakBadge(todayMs, limitHours) {
-    const limitMs = limitHours * 3600000;
-    const days = getLastNDayKeys(30);
-    chrome.storage.local.get([...days, "ignoreList"], (data) => {
-      const ignored = data.ignoreList || [];
-      const streak = computeStreakFromData(days, data, ignored, limitMs);
-      const sb = document.getElementById("streakBadge");
-      if (sb)
-        sb.innerHTML = `<i aria-hidden="true" class="lucide-icon lucide-flame"></i> ${streak} day streak`;
-      const sc = document.getElementById("streakCount");
-      if (sc) sc.textContent = String(streak);
-      const gs = document.getElementById("goalStatus");
-      if (gs) {
-        gs.textContent = todayMs <= limitMs ? "✓ On track" : "Over limit";
-        gs.className =
-          "goal-status " + (todayMs <= limitMs ? "on-track" : "over");
-      }
-    });
+  function streakLabel(streak) {
+    if (!streak) return "Daily streak";
+    return (streak === 35 ? "35+" : streak) + "-day streak";
   }
 
   function setupAnalyticsControls() {
@@ -956,7 +957,7 @@ document.addEventListener("DOMContentLoaded", () => {
         },
         y: {
           beginAtZero: true,
-          suggestedMax: unit === "h" ? 1 : 10,
+          suggestedMax: 1,
           ticks: { ...ticks, maxTicksLimit: 4, callback: (v) => v + unit },
           grid: { color: styles.getPropertyValue("--border") },
           border: { display: false },
@@ -967,27 +968,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderAnalyticsChart(keys, totals) {
     analyticsChart?.destroy();
+    const { divisor, unit } = chartScale(totals);
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
     analyticsChart = new Chart(document.getElementById("analyticsChart"), {
       type: "bar",
       data: {
         labels: keys.map((key) => dayjs(key).format(keys.length === 7 ? "ddd" : "MMM D")),
         datasets: [{
-          data: totals.map((ms) => ms / 3600000),
+          data: totals.map((ms) => ms / divisor),
           backgroundColor: totals.map((_, i) => i === totals.length - 1 ? accent : accent + "88"),
           hoverBackgroundColor: accent,
           borderRadius: 4,
           maxBarThickness: 24,
         }],
       },
-      options: trendOptions(totals, "h", false),
+      options: trendOptions(totals, unit, false),
     });
   }
 
   function renderHourlyChart(buckets) {
     hourlyChartInstance?.destroy();
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
-    const useHours = Math.max(...buckets) >= 3600000;
+    const { divisor, unit } = chartScale(buckets);
     const ctx = document.getElementById("hourlyChart").getContext("2d");
     const fill = ctx.createLinearGradient(0, 0, 0, 90);
     fill.addColorStop(0, accent + "70");
@@ -997,12 +999,12 @@ document.addEventListener("DOMContentLoaded", () => {
       data: {
         labels: buckets.map((_, h) => h % 6 === 0 ? formatHourLabel(h) : ""),
         datasets: [{
-          data: buckets.map((ms) => ms / (useHours ? 3600000 : 60000)),
+          data: buckets.map((ms) => ms / divisor),
           pointRadius: 0, borderWidth: 2, fill: true,
           cubicInterpolationMode: "monotone", borderColor: accent, backgroundColor: fill,
         }],
       },
-      options: trendOptions(buckets, useHours ? "h" : "m", true),
+      options: trendOptions(buckets, unit, true),
     });
   }
 
@@ -1046,9 +1048,7 @@ document.addEventListener("DOMContentLoaded", () => {
       else n += ms;
     });
     const score = Math.round((p / total) * 100);
-    const pctP = Math.round((p / total) * 100);
-    const pctN = Math.round((n / total) * 100);
-    const pctD = Math.round((d / total) * 100);
+    const [pctP, pctN, pctD] = roundedShares([p, n, d], p + n + d);
     const se = document.getElementById("prodScore");
     if (se) se.textContent = p + n + d ? fmtMsShort(p) + " productive" : "";
     const be = document.getElementById("prodBars");
@@ -1077,8 +1077,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function syncPomodoroFromStorage() {
     chrome.storage.local.get(
-      ["focusMode", "pomoStats"],
-      ({ focusMode, pomoStats }) => {
+      ["focusMode", "pomoStats", "focusGoal"],
+      ({ focusMode, pomoStats, focusGoal }) => {
+        goal.value = String(focusGoal || 0);
+        quickFocus.disabled = !!(focusMode?.active && focusMode.calendarTriggered);
         updatePomoDonePill(pomoStats);
 
         if (
@@ -1121,6 +1123,12 @@ document.addEventListener("DOMContentLoaded", () => {
     el.textContent = String(count);
     const minutes = pomoStats?.dateKey === today ? pomoStats.focusMinutesToday || 0 : 0;
     document.getElementById("pomoMinutes").textContent = fmtMsShort(minutes * 60000);
+    const meter = document.getElementById("goalMeter");
+    meter.hidden = !Number(goal.value);
+    meter.max = Number(goal.value) || 1;
+    meter.value = minutes;
+    document.getElementById("focusProgress").textContent =
+      focusProgress(pomoStats, today, Number(goal.value)) || "Choose a target for completed sessions.";
   }
 
   function startPomoInterval(writeStorage = true) {
@@ -1182,6 +1190,14 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function setupFocusHandlers() {
+    goal.addEventListener("change", () => {
+      chrome.storage.local.set({ focusGoal: Number(goal.value) });
+      chrome.storage.local.get("pomoStats", ({ pomoStats }) => updatePomoDonePill(pomoStats));
+    });
+    quickFocus.addEventListener("click", () => {
+      document.querySelector('.tab-btn[data-tab="focus"]').click();
+      if (!pomoRunning) document.getElementById("pomoStart").click();
+    });
     const cursorAlertToggle = document.getElementById("cursorAlertToggle");
     const strictLimitToggle = document.getElementById("strictLimitToggle");
 
@@ -1400,6 +1416,10 @@ document.addEventListener("DOMContentLoaded", () => {
       e.textContent = `${String(pomoMin).padStart(2, "0")}:${String(pomoSec).padStart(2, "0")}`;
 
     const ring = document.getElementById("pomoRingFg");
+    const paused = document.getElementById("pomoStart").textContent.trim() === "Resume";
+    quickFocus.querySelector("span").textContent = pomoRunning ? e.textContent :
+      paused ? "Resume focus" : "Focus " + pomoTotalSec / 60 + "m";
+    quickFocus.title = pomoRunning ? "View running session" : paused ? "Resume focus" : "Start focus with your blocklist";
     if (ring) {
       const circ = 276.46;
       const rem = pomoMin * 60 + pomoSec;
@@ -1572,7 +1592,7 @@ document.addEventListener("DOMContentLoaded", () => {
           data.accentColor || "indigo",
         );
 
-        const days = getLastNDayKeys(30);
+        const days = getLastNDayKeys(35);
         chrome.storage.local.get(days, (dayData) => {
           const streak = computeStreakFromData(
             days,
@@ -1581,7 +1601,7 @@ document.addEventListener("DOMContentLoaded", () => {
             limitH * 3600000,
           );
           const sc = document.getElementById("streakCount");
-          if (sc) sc.textContent = String(streak);
+          if (sc) sc.textContent = streakLabel(streak);
         });
 
         renderIgnoreList(data.ignoreList || []);
@@ -1708,6 +1728,10 @@ document.addEventListener("DOMContentLoaded", () => {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== "local") return;
       if (changes.trackingPaused) refreshLivePill();
+      if (changes.focusGoal) {
+        goal.value = String(changes.focusGoal.newValue || 0);
+        chrome.storage.local.get("pomoStats", ({ pomoStats }) => updatePomoDonePill(pomoStats));
+      }
       if (changes.inboxNotifications) renderNotifications();
       if (changes.pomoStats) updatePomoDonePill(changes.pomoStats.newValue);
       if (changes.theme || changes.accentColor) {
@@ -1741,26 +1765,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const nowHr = new Date().getHours();
     const vals = Array.from({ length: 24 }, (_, h) => hours[String(h).padStart(2, "0")] ?? hours[h] ?? 0);
     const peak = Math.max(...vals);
-    const maxVal = Math.max(peak, 15 * 60000);
+    const maxVal = Math.max(peak, 1);
     document.getElementById("hourlyPeak").textContent = peak
       ? formatHourLabel(vals.indexOf(peak)) + " · " + fmtMsShort(peak)
       : "";
 
     el.innerHTML = vals
       .map((ms, h) => {
-        const ratio = ms / maxVal;
-        let cls = "day-timeline-seg";
-        if (ms > 0) {
-          cls +=
-            ratio >= 0.6
-              ? " active-high"
-              : ratio >= 0.25
-                ? " active-med"
-                : " active-low";
-        }
-        if (isToday && h === nowHr) cls += " is-now";
-        const duration = ms < 60000 ? fmtMs(ms) : fmtMsShort(ms);
-        return `<span class="${cls}" style="height:${Math.max(8, ratio * 100)}%" title="${formatHourLabel(h)}: ${duration}"></span>`;
+        const height = ms ? Math.max(8, ms / maxVal * 100) : 0;
+        const active = ms ? " active" : "";
+        const now = isToday && h === nowHr ? " is-now" : "";
+        return `<span class="day-timeline-seg${active}${now}" style="height:${height}%" title="${formatHourLabel(h)} · ${fmtMsShort(ms)}"></span>`;
       })
       .join("");
   }
@@ -1821,7 +1836,6 @@ document.addEventListener("DOMContentLoaded", () => {
     t._timer = setTimeout(() => t.classList.remove("show"), 2200);
   }
 
-  const expandedNotifs = new Set();
 
   function setupNotifications() {
     const overlay = document.getElementById("notifOverlay");
@@ -1925,10 +1939,10 @@ document.addEventListener("DOMContentLoaded", () => {
         id: `release_v${ver}`,
         category: "update",
         title: `Welcome to Tab Time Tracker v${ver}`,
-        body: "A simpler layout with the most-used controls up front and advanced options tucked away.",
+        body: "Meet Horizon, with clearer site icons and daily focus goals.",
         details: [
-          "Today shows your total time, top sites and productivity at a glance.",
-          "Focus has the Pomodoro timer, site blocking and limits.",
+          "See your top five sites at a glance on Today.",
+          "Start focus from the header or choose a 5-minute session and daily goal in Focus.",
           "Settings groups preferences by General, Sites, Widgets and Data & sync.",
         ],
         ts: Date.now(),
@@ -2073,10 +2087,6 @@ document.addEventListener("DOMContentLoaded", () => {
     return Array.from({ length: n }, (_, i) =>
       dayjs().subtract(i, "day").format("ddd MMM DD YYYY"),
     );
-  }
-
-  function logoUrl(d) {
-    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=64`;
   }
 
   function escapeHtml(s) {

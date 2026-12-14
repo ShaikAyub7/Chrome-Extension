@@ -1,3 +1,6 @@
+import { chartScale } from "./components/chart-scale.js";
+import { focusProgress } from "./components/focus-progress.js";
+import { logoUrl, handleIconError } from "./components/site-icons.js";
 import {
   applyAppearance,
   computeMilestones,
@@ -10,24 +13,7 @@ let weekChart = null;
 let hourlyChart = null;
 let chartDays = 7;
 
-function letterTile(d) {
-  const letter = (d.replace(/^www\./, "")[0] || "?").toUpperCase();
-  let h = 0;
-  for (const c of d) h = (h * 31 + c.charCodeAt(0)) % 360;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="hsl(${h},38%,42%)"/><text x="16" y="21.5" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#fff">${letter}</text></svg>`;
-  return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
-}
-document.addEventListener(
-  "error",
-  (e) => {
-    const img = e.target;
-    if (!(img instanceof HTMLImageElement) || img.dataset.fb) return;
-    if (!img.src.includes("google.com/s2/favicons")) return;
-    img.dataset.fb = "1";
-    img.src = letterTile(new URL(img.src).searchParams.get("domain") || "?");
-  },
-  true,
-);
+document.addEventListener("error", handleIconError, true);
 
 let audioCtx = null;
 let soundNode = null;
@@ -158,7 +144,76 @@ function computeStreak(days, data, ignored, limitMs) {
   return streak;
 }
 
-document.getElementById("siteCategory").addEventListener("change", renderDashboard);
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+const query = document.getElementById("domainQuery");
+const category = document.getElementById("siteCategory");
+let siteDays = 1;
+let siteRows = [];
+let activePage;
+
+function showPage(page, navigate = false) {
+  const selected = tabs.find((tab) => tab.id === "tab-" + page) || tabs[0];
+  activePage = selected.id.slice(4);
+  tabs.forEach((tab) => {
+    const active = tab === selected;
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+    document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+  });
+  if (navigate || document.activeElement.matches('[role="tab"]')) {
+    selected.focus({ preventScroll: true });
+  }
+  document.title = selected.textContent.trim() + " · Tab Time Tracker";
+  if (navigate) {
+    if (location.hash !== "#" + activePage) history.pushState(null, "", "#" + activePage);
+    window.scrollTo(0, 0);
+    renderDashboard();
+  }
+}
+
+tabs.forEach((tab, index) => {
+  tab.addEventListener("click", () => showPage(tab.id.slice(4), true));
+  tab.addEventListener("keydown", (event) => {
+    const target = {
+      ArrowRight: (index + 1) % tabs.length,
+      ArrowLeft: (index + tabs.length - 1) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1,
+    }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    tabs[target].click();
+  });
+});
+window.addEventListener("hashchange", () => {
+  showPage(location.hash.slice(1));
+  renderDashboard();
+});
+showPage(location.hash.slice(1));
+document.getElementById("viewSites").addEventListener("click", () => {
+  query.value = "";
+  category.value = "all";
+  setSiteDays(1);
+  showPage("sites", true);
+});
+
+function setSiteDays(days) {
+  siteDays = days;
+  document.querySelectorAll("[data-range]").forEach((button) => {
+    const active = Number(button.dataset.range) === days;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+}
+
+document.querySelectorAll("[data-range]").forEach((button) => {
+  button.addEventListener("click", () => {
+    setSiteDays(Number(button.dataset.range));
+    renderDashboard();
+  });
+});
+query.addEventListener("input", filterSites);
+category.addEventListener("change", filterSites);
 
 document.getElementById("dashThemeBtn")?.addEventListener("click", () => {
   chrome.storage.local.get(
@@ -175,10 +230,10 @@ document.getElementById("dashThemeBtn")?.addEventListener("click", () => {
 
 document.querySelectorAll(".period-btn[data-days]").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document
-      .querySelectorAll(".period-btn[data-days]")
-      .forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
+    document.querySelectorAll(".period-btn[data-days]").forEach((item) => {
+      item.classList.toggle("active", item === btn);
+      item.setAttribute("aria-pressed", String(item === btn));
+    });
     chartDays = parseInt(btn.dataset.days, 10);
     renderDashboard();
   });
@@ -211,7 +266,7 @@ function renderDashboard() {
   const periodKeys = getLastNDayKeys(chartDays).reverse();
   const week = getLastNDayKeys(8).reverse();
   const month = getLastNDayKeys(35).reverse();
-  const streakDays = getLastNDayKeys(30);
+  const streakDays = getLastNDayKeys(35);
 
   chrome.storage.local.get(
     [
@@ -225,6 +280,7 @@ function renderDashboard() {
       "autoCategorize",
       "hourlyUsage",
       "pomoStats",
+      "focusGoal",
     ]),
     (data) => {
       const isDark = applyAppearance(
@@ -244,6 +300,22 @@ function renderDashboard() {
       const userLabels = data.siteLabels || {};
       const autoCat = data.autoCategorize !== false;
 
+      if (activePage === "sites") {
+        const totals = new Map();
+        for (const key of month.slice(-siteDays)) {
+          for (const [domain, entry] of Object.entries(data[key] || {})) {
+            if (ignored.some((ig) => domainMatches(domain, ig))) continue;
+            const row = totals.get(domain) || { runtime: 0, sessions: 0 };
+            row.runtime += entry.runtime || 0;
+            row.sessions += entry.sessions || 1;
+            totals.set(domain, row);
+          }
+        }
+        siteRows = makeSiteRows([...totals].sort((a, b) => b[1].runtime - a[1].runtime), userLabels, autoCat);
+        filterSites();
+        return;
+      }
+
       const todayData = data[todayKey] || {};
       const filtered = Object.fromEntries(
         Object.entries(todayData).filter(
@@ -254,11 +326,8 @@ function renderDashboard() {
         (a, b) => (b[1].runtime || 0) - (a[1].runtime || 0),
       );
       const total = sites.reduce((s, [, v]) => s + (v.runtime || 0), 0);
-
-      renderRing(total, limitMs, limitHours);
-      renderInsight(total, week, data, ignored);
       const streak = computeStreak(streakDays, data, ignored, limitMs);
-      renderStreak(streak);
+
       const prodScore = renderKPIs(
         sites,
         total,
@@ -267,9 +336,17 @@ function renderDashboard() {
         userLabels,
         autoCat,
       );
-      renderSiteList(sites, total, userLabels, autoCat);
+      if (activePage === "overview") {
+        renderRing(total, limitMs, limitHours);
+        renderInsight(total, week, data, ignored);
+        renderStreak(streak);
+        renderHourlyChart(data.hourlyUsage?.[todayKey] || {});
+        const top = makeSiteRows(sites.slice(0, 5), userLabels, autoCat);
+        renderSiteList(document.getElementById("topSites"), top, total, "No sites tracked today yet.");
+        return;
+      }
+
       renderWeekChart(periodKeys, data, ignored);
-      renderHourlyChart(data.hourlyUsage?.[todayKey] || {});
       renderHeatmap(month, data, ignored);
 
       const trackedDays = month.filter(
@@ -329,7 +406,7 @@ function renderInsight(total, week, data, ignored) {
 function renderStreak(streak) {
   const el = document.getElementById("dashStreak");
   el.innerHTML = streak
-    ? `<i aria-hidden="true" class="lucide-icon lucide-flame"></i> ${streak} day streak`
+    ? `<i aria-hidden="true" class="lucide-icon lucide-flame"></i> ${streak === 35 ? "35+" : streak}-day streak`
     : "No active streak yet";
 }
 
@@ -370,9 +447,9 @@ function renderKPIs(sites, total, data, todayKey, userLabels, autoCat) {
   const pomoToday = pomo?.dateKey === todayKey ? pomo.completedToday || 0 : 0;
   const pomoMins = pomo?.dateKey === todayKey ? pomo.focusMinutesToday || 0 : 0;
   document.getElementById("dashPomoCount").textContent = String(pomoToday);
-  document.getElementById("dashPomoSub").textContent = pomoMins
+  document.getElementById("dashPomoSub").textContent = focusProgress(pomo, todayKey, data.focusGoal) || (pomoMins
     ? `${fmtMsShort(pomoMins * 60000)} focused today`
-    : "Completed today";
+    : "Completed today");
 
   const hu = data.hourlyUsage?.[todayKey] || {};
   const bestHour = Object.entries(hu).filter(([, ms]) => ms > 0).sort((a, b) => b[1] - a[1])[0];
@@ -385,36 +462,64 @@ function renderKPIs(sites, total, data, todayKey, userLabels, autoCat) {
   return prodScore;
 }
 
-function renderSiteList(sites, total, userLabels, autoCat) {
-  const c = document.getElementById("dashSiteList");
-  if (!sites.length) {
-    c.innerHTML = `<p class="dash-empty">No sites tracked today yet.</p>`;
+function makeSiteRows(entries, labels, autoCat) {
+  return entries.map(([domain, entry]) => ({
+    domain,
+    runtime: entry.runtime || 0,
+    sessions: entry.sessions || 1,
+    label: getEffectiveLabel(domain, labels, autoCat),
+  }));
+}
+
+function filterSites() {
+  const term = query.value.trim().toLowerCase();
+  const matches = siteRows.filter((row) =>
+    (category.value === "all" || category.value === row.label) &&
+    row.domain.toLowerCase().includes(term));
+  const total = matches.reduce((sum, row) => sum + row.runtime, 0);
+  document.getElementById("siteSummary").textContent =
+    matches.length + (matches.length === 1 ? " site · " : " sites · ") + fmtMsShort(total);
+  renderSiteList(document.getElementById("dashSiteList"), matches, total,
+    siteRows.length ? "No sites match these filters." : "No browsing recorded for this period.");
+}
+
+function renderSiteList(container, rows, total, emptyMessage) {
+  if (!rows.length) {
+    container.replaceChildren();
+    const message = document.createElement("p");
+    message.className = "dash-empty";
+    message.textContent = emptyMessage;
+    container.append(message);
     return;
   }
-  const category = document.getElementById("siteCategory").value;
-  const filtered = sites.filter(([dom]) =>
-    category === "all" || getEffectiveLabel(dom, userLabels, autoCat) === category);
-  if (!filtered.length) {
-    c.innerHTML = '<p class="dash-empty">No sites in this category today.</p>';
-    return;
+  const fragment = document.createDocumentFragment();
+  for (const { domain, runtime, sessions, label } of rows) {
+    const share = total ? runtime / total * 100 : 0;
+    const row = document.createElement("div");
+    row.className = "dash-site-row";
+    row.innerHTML = `
+      <img class="dash-site-logo" loading="lazy" alt="" />
+      <span class="dash-site-domain"></span>
+      <span class="site-category"><span class="cat-dot"></span></span>
+      <span class="dash-site-sessions"></span>
+      <span class="share-track"><span></span></span>
+      <span class="dash-site-time"></span>`;
+    row.querySelector("img").src = logoUrl(domain);
+    const name = row.querySelector(".dash-site-domain");
+    name.textContent = domain;
+    name.title = domain;
+    row.querySelector(".cat-dot").classList.add(label);
+    row.querySelector(".site-category").append(label);
+    row.querySelector(".dash-site-sessions").textContent = sessions + (sessions === 1 ? " visit" : " visits");
+    row.querySelector(".share-track span").style.width = share + "%";
+    const time = row.querySelector(".dash-site-time");
+    time.textContent = fmtMsShort(runtime);
+    const percent = document.createElement("small");
+    percent.textContent = (share > 0 && share < 1 ? "<1" : Math.round(share)) + "%";
+    time.append(percent);
+    fragment.append(row);
   }
-  c.innerHTML = filtered
-    .map(([dom, v]) => {
-      const cat = getEffectiveLabel(dom, userLabels, autoCat);
-      const share =
-        total > 0 ? Math.round(((v.runtime || 0) / total) * 100) : 0;
-      const sessions = v.sessions || 1;
-      return `
-      <div class="dash-site-row">
-        <img class="dash-site-logo" loading="lazy" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(dom)}&sz=64" alt="" />
-        <span class="cat-dot ${cat}" title="${cat}"></span>
-        <span class="dash-site-domain">${dom}</span>
-        <span class="dash-site-sessions">${sessions} visit${sessions === 1 ? "" : "s"}</span>
-        <span class="share-track"><span style="width:${share}%"></span></span>
-        <span class="dash-site-time">${fmtMsShort(v.runtime || 0)} <small style="color:var(--text-muted);font-weight:500">(${share}%)</small></span>
-      </div>`;
-    })
-    .join("");
+  container.replaceChildren(fragment);
 }
 
 function renderWeekChart(keys, data, ignored) {
@@ -428,6 +533,7 @@ function renderWeekChart(keys, data, ignored) {
   const gridCol = styles.getPropertyValue("--border").trim() || "#e5e8f0";
 
   const totals = keys.map((k) => dayTotal(data[k], ignored));
+  const { divisor, unit } = chartScale(totals);
   const sum = totals.reduce((n, value) => n + value, 0);
   document.getElementById("periodSummary").textContent =
     fmtMsShort(sum) + " total  ·  " + fmtMsShort(sum / keys.length) + " daily average";
@@ -439,7 +545,7 @@ function renderWeekChart(keys, data, ignored) {
       ),
       datasets: [
         {
-          data: totals.map((ms) => ms / 3600000),
+          data: totals.map((ms) => ms / divisor),
           backgroundColor: totals.map((_, i) =>
             i === totals.length - 1 ? accent : mutedBar,
           ),
@@ -463,7 +569,7 @@ function renderWeekChart(keys, data, ignored) {
         },
         y: {
           suggestedMax: 1,
-          ticks: { color: tickCol, maxTicksLimit: 5, callback: (v) => `${v}h` },
+          ticks: { color: tickCol, maxTicksLimit: 5, callback: (v) => v + unit },
           grid: { color: gridCol },
         },
       },
@@ -482,8 +588,9 @@ function renderHourlyChart(hourlyDay) {
 
   const buckets = Array.from({ length: 24 }, (_, h) => {
     const key = String(h).padStart(2, "0");
-    return (hourlyDay[key] ?? hourlyDay[h] ?? 0) / 60000;
+    return hourlyDay[key] ?? hourlyDay[h] ?? 0;
   });
+  const { divisor, unit } = chartScale(buckets);
 
   const fill = ctx.createLinearGradient(0, 0, 0, 155);
   fill.addColorStop(0, accent + "70");
@@ -493,7 +600,7 @@ function renderHourlyChart(hourlyDay) {
     data: {
       labels: buckets.map((_, h) => (h % 4 === 0 ? formatHourLabel(h) : "")),
       datasets: [{
-        data: buckets, pointRadius: 0, pointHoverRadius: 4,
+        data: buckets.map((ms) => ms / divisor), pointRadius: 0, pointHoverRadius: 4,
         backgroundColor: fill, fill: true, borderColor: accent,
         borderWidth: 2.5, cubicInterpolationMode: "monotone",
       }],
@@ -508,7 +615,7 @@ function renderHourlyChart(hourlyDay) {
         tooltip: {
           callbacks: {
             title: (items) => formatHourLabel(items[0].dataIndex),
-            label: (t) => fmtMsShort(Math.round(t.raw * 60000)),
+            label: (t) => fmtMsShort(buckets[t.dataIndex]),
           },
         },
       },
@@ -519,8 +626,8 @@ function renderHourlyChart(hourlyDay) {
         },
         y: {
           beginAtZero: true,
-          suggestedMax: 10,
-          ticks: { color: tickCol, maxTicksLimit: 6, callback: (v) => `${v}m` },
+          suggestedMax: 1,
+          ticks: { color: tickCol, maxTicksLimit: 6, callback: (v) => v + unit },
           grid: { color: gridCol },
         },
       },

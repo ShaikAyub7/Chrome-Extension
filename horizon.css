@@ -1,0 +1,147 @@
+/* Horizon surfaces share the user's accent, with a fixed twilight illustration. */
+:root, :root.popup-page {
+  --bg-main: #f1f2fa;
+  --bg-card: #f4f5fc;
+  --text-primary: #191b3b;
+  --text-secondary: #505675;
+  --text-muted: #656b88;
+  --border: #dfe2f1;
+  --r-lg: 18px;
+  --elevation: 0 3px 12px #24205b08, 0 1px 2px #24205b06;
+  --night: linear-gradient(115deg,#171a3d,#292254);
+}
+:root[data-theme=dark] {
+  --bg-main: #0e1021;
+  --bg-panel: #191c34;
+  --bg-header: #191c34;
+  --bg-card: #232641;
+  --border: #303450;
+  --border-strong: #424863;
+  --bar-bg: #343855;
+  --text-primary: #f5f5ff;
+  --text-secondary: #c6cae5;
+  --text-muted: #a7aecf;
+}
+body { background: radial-gradient(ellipse at top right,var(--accent-light),transparent 62%),var(--bg-main); }
+.panel, .dash-card, .dash-week-card, .dash-ring-card, .dash-shell .dash-kpi-row {
+  border-radius: var(--r-lg);
+  box-shadow: var(--elevation);
+}
+.popup-page [data-navbar=classic] .menu-bar {
+  background: var(--night);
+  border: 0;
+}
+.popup-page [data-navbar=classic] :is(.tab-btn,.menu-action) {
+  color: #d3d4f1;
+  background: transparent;
+  border-radius: 15px;
+}
+.popup-page [data-navbar=classic] :is(.tab-btn,.menu-action):hover { background: #ffffff16; }
+.popup-page [data-navbar=classic] .tab-btn.active {
+  color: white;
+  background: linear-gradient(135deg,#7260ed,#5140c3);
+  box-shadow: inset 0 1px #ffffff42,0 5px 14px #08062952;
+}
+.popup-page [data-navbar=classic] .menu-brand { box-shadow: 0 0 26px #9169ff50; }
+.today-tabs { border: 0; gap: 4px; }
+.today-tabs button, .today-tabs button[aria-selected=true] {
+  padding: 6px 12px;
+  border: 0;
+  margin: 0;
+  border-radius: 20px;
+}
+.today-tabs button[aria-selected=true] { background: var(--bg-panel); box-shadow: var(--elevation); }
+.topbar .live-pill { margin-left: 0; }
+#quickFocus[hidden] + .live-pill { margin-left: auto; }
+#quickFocus:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 0 13px;
+  height: 32px;
+  border-radius: 20px;
+  background: var(--night);
+  color: white;
+  border: 1px solid #ffffff24;
+  font: 600 1.2rem var(--font);
+  cursor: pointer;
+}
+#quickFocus:hover { filter: brightness(1.35); }
+:root.popup-page .hero {
+  --accent: #9df3e2;
+  --text-secondary: #e6e7ff;
+  --text-muted: #e6e7ff;
+  --border: #ffffff24;
+  --border-strong: #ffffff42;
+  --danger: #ff999f;
+  --warning: #ffcc88;
+  color: white;
+  border: 0;
+  background: linear-gradient(0deg,#1b1c48b8,transparent 55%),
+    linear-gradient(90deg,#1b1c48 1%,#252155e6 23%,transparent 43%,#1a1947ed 56%,#1a1947 100%),
+    url("./images/horizon.svg") center/100% 100%;
+  box-shadow: 0 5px 15px #1d184619;
+}
+.popup-page .hero :is(.card-label,.total-day-heading,.totalTimeDisplay) { color: white; }
+.popup-page .hero .day-timeline-seg.active { background: linear-gradient(#acffdf,#47bdc7); }
+.popup-page .hero .limit-track { background: #ffffff40; }
+.popup-page .top-sites { min-height: 314px; padding: 10px; }
+.top-sites .preview-site { padding-block: 5px; }
+.edition {
+  color: var(--accent);
+  font-size: 1rem;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.popup-page .trend-summary {
+  background: linear-gradient(115deg,#181a40,#3a327a);
+  color: white;
+  border: 0;
+}
+.trend-summary .kpi-card { color: #dedffb; border-color: #ffffff30; }
+.trend-summary .kpi-card strong { color: white; }
+.trend-summary .trend-range i { color: #9df3e2; }
+.preferences, .dashboard-nav { border: 0; gap: 6px; }
+.dashboard-nav [role=tablist] { gap: 5px; }
+.preferences button, .dashboard-nav button {
+  border: none;
+  padding-block: 8px;
+  margin: 0;
+  border-radius: 20px;
+}
+.preferences button[aria-pressed=true], .dashboard-nav button[aria-selected=true] {
+  background: var(--bg-panel);
+  box-shadow: var(--elevation);
+}
+@media (min-width: 660px) {
+  .preferences button { padding-inline: 12px; }
+  .dashboard-nav button { padding-inline: 18px; }
+}
+.focus-grid .goal-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 7px;
+}
+.goal-card .card-label { margin: 0; }
+.goal-card :is(progress,span) { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.goal-card span { color: var(--text-secondary); font-size: 1.2rem; }
+.focus-grid .pomo-panel {
+  background: linear-gradient(180deg,var(--bg-panel) 4%,transparent 40%,var(--bg-panel) 66%),
+    radial-gradient(ellipse at 50% 37%,var(--accent-light),transparent 76%),var(--bg-panel);
+}
+.pomo-ring-wrap { border-radius: 50%; background: var(--bg-panel); box-shadow: 0 12px 36px var(--accent-light); }
+.pomo-panel .pomodoro-box { gap: 13px; }
+.pomo-panel .pomo-preset-row { display: flex; gap: 2px; }
+.edition { background: var(--accent-light); border-radius: 8px; padding: 4px 7px; }
+.dash-shell .dash-ring-card { background: linear-gradient(145deg,var(--accent-light),transparent 80%),var(--bg-panel); }
+.dashboard-body .dash-kpi-val { color: var(--accent); }
+.blocked-wrap {
+  background: linear-gradient(#18164055,#181640b5), url("./images/horizon.svg") center / cover;
+}
+@media (max-width: 630px) {
+  .topbar { flex-wrap: wrap; }
+  :root.popup-page .hero { background: var(--night); }
+  .popup-page .hero .hourly-overview { width: 100%; }
+}

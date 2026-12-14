@@ -6,6 +6,7 @@
     <link rel="stylesheet" href="./lib/lucide/lucide.css" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./features.css" />
+    <link rel="stylesheet" href="./horizon.css" />
     <script src="./lib/chart.umd.js"></script>
     <script src="./lib/dayjs.min.js"></script>
   </head>
@@ -86,11 +87,9 @@
             </div>
 
             <div class="hero-side">
-              <span id="streakBadge" class="streak-badge">
-                <i aria-hidden="true" class="lucide-icon lucide-flame"></i> 0 day streak
-              </span>
               <span id="goalStatus" class="goal-status"></span>
             </div>
+            <button id="quickFocus" disabled><i class="lucide-icon lucide-timer" aria-hidden="true"></i><span>Focus</span></button>
             <button
               id="livePill"
               class="live-pill"
@@ -115,52 +114,99 @@
 
           <div class="stage-body" tabindex="0" role="region" aria-label="Popup content">
             <div id="tab-summary" class="tab-panel active">
-              <div class="alert-banner hidden" id="alertBox"></div>
+              <div class="today-tabs" role="tablist" aria-label="Daily dashboard">
+                <button role="tab" id="overviewTab" aria-selected="true" aria-controls="dayOverview"><i aria-hidden="true" class="lucide-icon lucide-layout-dashboard"></i> Overview</button>
+                <button role="tab" id="sitesTab" aria-selected="false" aria-controls="daySites" tabindex="-1"><i aria-hidden="true" class="lucide-icon lucide-globe"></i> Sites</button>
+                <button role="tab" id="historyTab" aria-selected="false" aria-controls="dayHistory" tabindex="-1"><i aria-hidden="true" class="lucide-icon lucide-calendar-days"></i> History</button>
+              </div>
+              <div id="dayOverview" role="tabpanel" aria-labelledby="overviewTab">
+                <div class="alert-banner hidden" id="alertBox"></div>
 
-              <section class="hero">
-                <div class="hero-main">
-                  <div class="total-day-heading">Browsing time</div>
-                  <div class="totalTimeDisplay"></div>
-                  <div class="hero-meta-row">
-                    <span class="limit-text">
-                      <strong id="limitDisplay"></strong>
-                    </span>
-                    <span class="hero-sep">·</span>
-                    <span class="remaining-text" id="remainingDisplay"></span>
+                <section class="hero">
+                  <div class="hero-main">
+                    <div class="total-day-heading">Browsing time</div>
+                    <div class="totalTimeDisplay"></div>
+                    <div class="hero-meta-row">
+                      <span class="limit-text">
+                        <strong id="limitDisplay"></strong>
+                      </span>
+                      <span class="hero-sep">·</span>
+                      <span class="remaining-text" id="remainingDisplay"></span>
+                    </div>
+                    <div class="limit-track"><div id="limitProgress"></div></div>
                   </div>
-                  <div class="limit-track"><div id="limitProgress"></div></div>
-                </div>
 
-                <div class="hourly-overview">
-                  <div class="card-label">Hourly activity <span id="hourlyPeak"></span></div>
-                  <div class="day-timeline-wrap" id="dayTimelineWrap" title="24-hour activity rhythm">
-                    <div class="day-timeline" id="dayTimeline"></div>
-                    <div class="day-timeline-axis">
-                      <span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>12a</span>
+                  <div class="hourly-overview">
+                    <div class="card-label">Hourly activity <span id="hourlyPeak"></span></div>
+                    <div class="day-timeline-wrap" id="dayTimelineWrap" title="24-hour activity rhythm">
+                      <div class="day-timeline" id="dayTimeline"></div>
+                      <div class="day-timeline-axis">
+                        <span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>12a</span>
+                      </div>
                     </div>
                   </div>
+
+                </section>
+
+                <div class="summary-grid">
+                  <section class="panel top-sites">
+                    <div class="preview-head">
+                      <div class="card-label">Top sites</div>
+                      <button id="allSites">View all <i aria-hidden="true" class="lucide-icon lucide-arrow-right"></i></button>
+                    </div>
+                    <div id="topPreview"></div>
+                    <div class="mix-labels" id="heroMix">
+                      <span>Productive <b id="mixProd"></b></span>
+                      <span>Neutral <b id="mixNeut"></b></span>
+                      <span>Distracting <b id="mixDist"></b></span>
+                    </div>
+                  </section>
+
+                  <section class="side-col">
+                    <div class="panel graph-container">
+                      <div class="card-label">Time by site</div>
+                      <div class="breakdown">
+                        <div class="site-ring" aria-hidden="true"><span id="chartTime"></span></div>
+                        <div id="siteLegend"></div>
+                      </div>
+                    </div>
+
+                    <div class="panel quick-stats-card">
+                      <div class="quick-stats-grid">
+                        <div class="qs-item">
+                          <span class="qs-val" id="qsSessions">0</span>
+                          <span class="qs-lbl">Sessions</span>
+                        </div>
+                        <div class="qs-item">
+                          <span class="qs-val" id="qsAvgSession">0m</span>
+                          <span class="qs-lbl">Avg visit</span>
+                        </div>
+                        <div class="qs-item">
+                          <span class="qs-val" id="qsPeakHour">—</span>
+                          <span class="qs-lbl">Peak hour</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="panel heatmap-card">
+                      <div class="card-label" id="streakTitle" title="Consecutive tracked days within the daily limit">
+                        <i aria-hidden="true" class="lucide-icon lucide-flame"></i> <span id="streakBadge">Daily streak</span>
+                      </div>
+                      <button type="button" id="historyToggle" aria-controls="dayHistory">35 days <i aria-hidden="true" class="lucide-icon lucide-chevron-right"></i></button>
+                      <div id="streakWeek" aria-label="Last seven days"></div>
+                    </div>
+                  </section>
                 </div>
-
-              </section>
-
-              <div class="summary-grid">
-                <section class="panel top-sites">
+              </div>
+              <div id="daySites" role="tabpanel" aria-labelledby="sitesTab" hidden>
+                <section class="panel daily-sites">
                   <div class="sites-head">
                     <div class="sites-title-wrap">
-                      <div class="card-label">Top sites</div>
+                      <div class="card-label">All sites</div>
                       <span class="totalDomains"></span>
+                      <span id="siteTimeSum"></span>
                     </div>
                     <div class="sites-head-right">
-                      <select
-                        id="siteSortSelect"
-                        class="mini-select"
-                        title="Sort sites"
-                      >
-                        <option value="time">Most time</option>
-                        <option value="sessions">Sessions</option>
-                        <option value="name">Name</option>
-                        <option value="custom">Custom</option>
-                      </select>
                       <button
                         id="copySummaryBtn"
                         class="icon-btn"
@@ -170,13 +216,6 @@
                         <i aria-hidden="true" class="lucide-icon lucide-clipboard"></i>
                       </button>
                       <button
-                        id="siteSearchToggle"
-                        class="icon-btn"
-                        title="Filter sites"
-                      >
-                        <i aria-hidden="true" class="lucide-icon lucide-search"></i>
-                      </button>
-                      <button
                         class="delete-data icon-btn"
                         title="Delete this day's data"
                       >
@@ -184,62 +223,52 @@
                       </button>
                     </div>
                   </div>
-                  <div class="site-search-wrap hidden" id="siteSearchWrap">
-                    <input
-                      type="text"
-                      id="siteSearchInput"
-                      class="text-input compact-input"
-                      placeholder="Filter domains…"
-                    />
+                  <div class="site-toolbar">
+                    <label class="domain-search">
+                      <i aria-hidden="true" class="lucide-icon lucide-search"></i>
+                      <input type="search" aria-label="Search sites" id="siteSearchInput" placeholder="Search sites" />
+                    </label>
+                    <select class="mini-select" id="categoryFilter" aria-label="Filter by category">
+                      <option value="all">All categories</option>
+                      <option value="productive">Productive</option>
+                      <option value="neutral">Neutral</option>
+                      <option value="distracting">Distracting</option>
+                    </select>
+                    <select
+                      id="siteSortSelect"
+                      class="mini-select"
+                      aria-label="Sort sites" title="Sort sites"
+                    >
+                      <option value="time">Most time</option>
+                      <option value="sessions">Sessions</option>
+                      <option value="name">Name</option>
+                      <option value="custom">Custom</option>
+                    </select>
+                  </div>
+                  <div class="site-columns site-headings">
+                    <span>Website</span><span>Category</span><span>Sessions</span><span>Day share</span><span>Time</span>
                   </div>
                   <div id="tabUrls"></div>
-                  <div class="mix-labels" id="heroMix">
-                    <span>Productive <b id="mixProd"></b></span>
-                    <span>Neutral <b id="mixNeut"></b></span>
-                    <span>Distracting <b id="mixDist"></b></span>
-                  </div>
                 </section>
-
-                <section class="side-col">
-                  <div class="panel graph-container">
-                    <div class="card-label">Time by site</div>
-                    <div class="breakdown">
-                      <div class="chart-frame"><canvas id="myChart"></canvas></div>
-                      <div id="siteLegend"></div>
-                    </div>
-                  </div>
-
-                  <div class="panel quick-stats-card">
-                    <div class="quick-stats-grid">
-                      <div class="qs-item">
-                        <span class="qs-val" id="qsSessions">0</span>
-                        <span class="qs-lbl">Sessions</span>
-                      </div>
-                      <div class="qs-item">
-                        <span class="qs-val" id="qsAvgSession">0m</span>
-                        <span class="qs-lbl">Avg visit</span>
-                      </div>
-                      <div class="qs-item">
-                        <span class="qs-val" id="qsPeakHour">—</span>
-                        <span class="qs-lbl">Peak hour</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="panel heatmap-card">
-                    <div class="card-label">Last 35 days</div>
-                    <div id="heatmapGrid" class="heatmap-grid"></div>
-                    <div class="heatmap-legend">
-                      <span>Less</span>
-                      <div class="heatmap-swatch s0"></div>
-                      <div class="heatmap-swatch s1"></div>
-                      <div class="heatmap-swatch s2"></div>
-                      <div class="heatmap-swatch s3"></div>
-                      <div class="heatmap-swatch s4"></div>
-                      <span>More</span>
-                    </div>
-                  </div>
-                </section>
+              </div>
+              <div id="dayHistory" class="panel" role="tabpanel" aria-labelledby="historyTab" hidden>
+                <div class="history-title"><h2>Last 35 days</h2><span id="historyRange"></span></div>
+                <div class="history-stats">
+                  <div><strong id="historyTotal"></strong>Total time</div>
+                  <div><strong id="historyDays"></strong>Active days</div>
+                  <div><strong id="historyStreak"></strong>Current streak</div>
+                </div>
+                <div id="weekHeadings"></div>
+                <div id="heatmapGrid" class="heatmap-grid"></div>
+                <div class="heatmap-legend" title="Browsing time">
+                  <span>Less</span>
+                  <div class="heatmap-swatch s0"></div>
+                  <div class="heatmap-swatch s1"></div>
+                  <div class="heatmap-swatch s2"></div>
+                  <div class="heatmap-swatch s3"></div>
+                  <div class="heatmap-swatch s4"></div>
+                  <span>More</span>
+                </div>
               </div>
             </div>
 
@@ -312,6 +341,7 @@
                       <span id="pomoFinish"></span>
                     </div>
                     <div class="pomo-preset-row">
+                      <button class="pomo-preset" data-min="5">5m</button>
                       <button class="pomo-preset" data-min="15">15m</button>
                       <button class="pomo-preset active" data-min="25">
                         25m
@@ -335,6 +365,19 @@
 
                 </div>
                 <div class="focus-tools">
+                  <div class="panel goal-card">
+                    <label class="card-label" for="focusGoal">Daily focus goal</label>
+                    <select id="focusGoal" class="mini-select">
+                      <option value="0">Off</option>
+                      <option value="15">15 min</option>
+                      <option value="30">30 min</option>
+                      <option value="60">60 min</option>
+                      <option value="90">90 min</option>
+                      <option value="120">120 min</option>
+                    </select>
+                    <progress id="goalMeter" aria-label="Focus goal progress" hidden></progress>
+                    <span id="focusProgress" role="status"></span>
+                  </div>
                   <div class="panel">
                     <div class="card-label"><i aria-hidden="true" class="lucide-icon lucide-shield-ban"></i> Block during focus</div>
                     <p class="card-hint">These sites stay blocked while the timer runs.</p>
@@ -478,10 +521,7 @@
                   <div class="limit-readout">
                     <span id="dailyLimitValue" class="slider-value">6h</span>
                     <span class="streak-display">
-                      <span class="streak-num" id="streakCount">0</span>
-                      <span class="streak-label">
-                        <i aria-hidden="true" class="lucide-icon lucide-flame"></i> day streak
-                      </span>
+                      <i aria-hidden="true" class="lucide-icon lucide-flame"></i> <span id="streakCount">Daily streak</span>
                     </span>
                   </div>
                   <div class="slider-wrapper">

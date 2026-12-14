@@ -914,10 +914,10 @@ chrome.runtime.onInstalled.addListener((details) => {
       id: `release_v${ver}`,
       category: "update",
       title: `Updated to v${ver}`,
-      body: "Simpler layout and bug fixes. The community chat has been removed.",
+      body: "Welcome to Horizon. See your top sites and set a focus goal.",
       details: [
-        "Settings now shows the essentials first. Everything else is under Advanced settings.",
-        "Removed rarely used buttons and the developer tools.",
+        "Site icons now work across Today, Trends and the dashboard.",
+        "Start a session from the header or try the new 5-minute preset in Focus.",
       ],
     });
   }

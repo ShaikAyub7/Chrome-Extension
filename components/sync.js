@@ -1,6 +1,6 @@
 export const Sync = (() => {
   const SYNC_KEYS = [
-    "dailyLimitHours", "blockSites", "siteLimits",
+    "dailyLimitHours", "focusGoal", "blockSites", "siteLimits",
     "scheduleRule", "ignoreList", "siteLabels",
     "theme", "accentColor", "navbarStyle", "badgeMode",
     "strictSiteLimits", "autoCategorize", "cursorAlertEnabled",

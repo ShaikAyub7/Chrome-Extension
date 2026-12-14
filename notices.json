@@ -2,15 +2,15 @@
   "feedVersion": 1,
   "messages": [
     {
-      "id": "release_5_4_0",
+      "id": "release_v6.0.1",
       "category": "update",
-      "title": "Simpler Tab Time Tracker",
-      "body": "A cleaner layout, bug fixes, and advanced options tucked away.",
+      "title": "Tab Time Tracker 6.0 · Horizon",
+      "body": "See your top sites and set a focus goal.",
       "details": [
-        "Settings shows the essentials first; open Advanced settings for the rest.",
-        "Community chat and developer tools were removed."
+        "See your five most used sites on Today.",
+        "Try a five-minute session in Focus."
       ],
-      "date": "2026-12-13"
+      "date": "2026-12-14"
     }
   ]
 }
